@@ -14,7 +14,7 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 
 | 范围 | 按键 | 动作 |
 | --- | --- | --- |
-| Scan / Monitor | ↑ / ↓ | 按当前可见顺序选上一只／下一只，跳过折叠组，不循环 |
+| Scan / Monitor（含 Holdings） | ↑ / ↓ | 按当前名单可见的 Symbol 主行选上一只／下一只，跳过折叠组和订单明细，不循环 |
 | Daily（Scan / Monitor） | 按住 F / 松开 | 临时查看一年全貌／恢复视图，完整规则见 [Daily setup scale](chart-ui.md#daily-setup-scale) |
 | Scan / Monitor | R | Reset view & go to latest，同时重置全部可见图表；输入/IME及修饰键除外，不按指针位置分流 |
 | Scan / Monitor | Page Up / Page Down | 跳到前／后一个非空 section 的第一只，不循环 |
@@ -32,7 +32,7 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 | Scan · Focus | Shift + ← / → | 无操作 |
 
 - Page 导航只在当前 List 内进行，不切 Discover/Focus/Excluded。Pinned、In Play 参与 section 导航，空组跳过，目标折叠时展开。
-- ↑ / ↓ 和 Page 导航让目标 Symbol 行获得键盘焦点，选中外观走整行轮廓。↑ / ↓ 选股后，各名单暂时清除鼠标悬停高亮，鼠标移动或按下时恢复。行内按钮可以单独用 Tab 聚焦。
+- 点击主行、↑ / ↓ 和 Page 导航让目标 Symbol 行获得键盘焦点，选中外观走整行轮廓。↑ / ↓ 选股后，各名单暂时清除鼠标悬停高亮，鼠标移动或按下时恢复。行内按钮可以单独用 Tab 聚焦。
 - Shift 移动复用原人工排序范围：Default order 的普通 setup section、Pinned；Scan RFL 排序时普通组不重排，机器 Excluded 普通组与 In Play 保持自动顺序。拖动及其原选择行为不变。
 - 已置顶再按置顶、未置顶再按取消，均无操作、不跳下一只。取消置顶回到真实 section；若当前满足 In Play，仍按现有聚集规则显示。
 - 输入框、搜索及可编辑内容保留文本编辑行为；历史 Scan 与受限会话不可修改名单，导航仍可用。
@@ -42,9 +42,9 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 ## 未读 Alert 导航
 
 - 每次按键从当前排列找第一只未读symbol；选图即按 [Alert统一已读](alert.md#统一未读提醒) 清除未读，再按就找到下一只。没有未读时保持原选择，不弹提示；不保存遍历游标、队列或另一套排序。
-- 已撤回的 Focus ADR 报警立即退出未读导航。
+- 已撤回的候选 ADR 报警立即退出未读导航。
 - End与Command+G共用完整Focus导航，不含被Holdings接管显示的symbols；顺序与列表共用Pinned、In Play、原分组及组内顺序。包含折叠组，命中时展开；Scan当前在Discover/Excluded时切到Focus，保持原Tag与Filter。即使目标被Tag筛选隐藏，仍展示其chart，普通后台名单更新保留该选择；目标行可见时滚动定位，不修改筛选、Tag、名单归属或排序。
-- Home与Command+U共用当前Holdings主行顺序，同symbol多批次选第一条主行，共享symbol已读；整体折叠时展开。Scan不跳Holdings、不切模式。这两组快捷键均不受当前选择来源限制；输入框、搜索与可编辑内容保留原键盘行为。
+- Home与Command+U按当前Holdings主行顺序查找活动 Entry 和真实余仓，同symbol多批次选第一条主行，共享symbol已读；整体折叠时展开。Scan不跳Holdings、不切模式。这两组快捷键均不受当前选择来源限制；输入框、搜索与可编辑内容保留原键盘行为。
 - Home/End仅单键生效，在Scan/Monitor均取消原生页面翻页／滚动，即使没有未读目标也不滚动。带修饰键的Home/End不映射；文本编辑中的行首／行尾行为保留。
 
 ## 单只名单操作
@@ -70,11 +70,11 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 - 操作未选中的行、失败和无实际变化不自动跳转。自动候补选图与其他选图方式一样，标记该symbol的Alert已读。
 - 组内移动、拖动、Filter、折叠、Refresh、外部更新、搜索新增与 Alert 引起的入选不接入此流程，保持既有行为。Search 仍选中搜索目标，Alert 创建后仍停留该 symbol。
 
-## Refresh Scan
+## Refresh
 
 复用已有数据准备流程；Ready 数据跳过下载与特征构建，但每次用户点击 Refresh 都执行与新交易日首次分类共用的人工状态清理，再按保存的规则重新分类并打开最新可用日。
 
-保留范围、Focus 自动淘汰与 Hidden 到期规则只在 [List 每日规则](list-design.md#每日规则) 维护。普通报价更新、切页、浏览器刷新和服务重启不等同于点击 Refresh Scan。Refresh 引起的选择变化保持原实现，不接入自动下一只。
+保留范围、Focus 自动淘汰与 Hidden 到期规则只在 [List 每日规则](list-design.md#每日规则) 维护。普通报价更新、切页、浏览器刷新和服务重启不等同于点击 Refresh。Refresh 引起的选择变化保持原实现，不接入自动下一只。
 
 ## Search 与 Add
 
@@ -87,4 +87,4 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 - 上述指定 section 新增针对全新 symbol。已有 Discover/Excluded symbol 明确加入 Focus 时，分类以 [统一入选](list-design.md#统一移入-focus) 为准，不由 Search/section `+` 保留来源结果或强制目标组。
 
 
-Trade 复用 Monitor 的 Focus 操作与快捷键；Holdings 未读导航切入独立 Schwab 表，只在真实持仓行查找未读，Entries/Sold Today 不增加提醒游标。同 symbol 的图表和手动 Alert 身份不随账户显示来源复制。
+Trade 复用 Monitor 的 Focus 操作与快捷键；Holdings 未读导航切入独立 Schwab 表，查找活动 Entry 和真实余仓的未读。同 symbol 的图表和手动 Alert 身份不随账户显示来源复制。

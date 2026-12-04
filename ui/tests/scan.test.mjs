@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { matchesFilters, sliderValues } from '../public/filters.js';
 import { withSavedTag, tagChanged, tagRole } from '../public/tags.js';
-import { scanProgress, selectionRequest, extendedQuote } from '../public/types.js';
-import { collapseKey, growthValue, listSections, sectionKey } from '../public/board.js';
+import { scanProgress, selectionRequest, extendedQuote, mdvText } from '../public/types.js';
+import { collapseKey, growthValue, listColumns, listSections, sectionKey } from '../public/board.js';
 import { matchesTag, ScanControls } from '../public/scan.js';
 import { Watchlist } from '../public/list.js';
+import { extendedPercentText } from '../public/symbol-row.js';
 import { tagAppearance } from '../public/tag-appearance.js';
 const catalog = JSON.parse(readFileSync(new URL('../src/filter-catalog.json', import.meta.url)));
 
@@ -17,6 +18,13 @@ test('extended prices use the same server-selected latest quote as the chart', (
     for (const latest of [pre, post, overnight]) assert.equal(extendedQuote({ latest }), latest);
     assert.equal(extendedQuote({ latest: { last_price: 10, trade_session: 'Intraday' } }), undefined);
     assert.equal(extendedQuote({ latest: null }), undefined);
+});
+
+test('Ext hides missing and rounded zero values and keeps signed two-place percentages', () => {
+    for (const value of [null, 0, -0, 0.0049, -0.0049]) assert.equal(extendedPercentText(value), '');
+    assert.equal(extendedPercentText(0.005), '+0.01%');
+    assert.equal(extendedPercentText(-0.005), '-0.01%');
+    assert.equal(extendedPercentText(1.2), '+1.20%');
 });
 
 test('Scan global search reuses add into Discover; explicit Focus section targets remain unchanged', async () => {
@@ -59,16 +67,19 @@ test('scan progress hides Ready and shows only target-date preparation or errors
         daily: { ...stage }, splits: { ...stage }, bars: { ...stage, input_revision: 'old' },
         features: { ...stage, date: '2026-10-02', input_revision: 'old', updated_at: '2026-10-02T23:01:02+00:00' } };
     assert.equal(scanProgress(state).text, '');
+    assert.equal(scanProgress(state).running, false);
     state.ready = false;
     state.features.date = '2026-10-01';
     assert.equal(scanProgress(state).text, 'Scan not ready · 2026-10-02');
     state.running = true;
     state.daily.status = 'running';
     assert.equal(scanProgress(state).text, 'Downloading daily · 2026-10-02');
+    assert.equal(scanProgress(state).running, true);
     state.running = false;
     state.daily.status = 'error';
     state.daily.error = 'daily: Massive HTTP 503';
     assert.ok(scanProgress(state).error);
+    assert.equal(scanProgress(state).running, false);
     assert.equal(scanProgress(state).text, 'Refresh failed · 2026-10-02');
     assert.equal(scanProgress(state).title, state.daily.error);
     state.daily.error = null;
@@ -157,9 +168,9 @@ test('setup sections preserve Tag order; renamed negative and helper labels rema
     assert.equal(tagRole({ id: 'under', name: 'Under-50', role: 'label', filters: {} }), 'label');
 });
 
-test('manual Tags match the saved Tag filter; unsaved rule preview still requires the draft conditions', () => {
+test('saved Tag filtering uses computed matches; draft preview requires the edited conditions', () => {
     const tag = { id: 'surf', name: 'Surf', filters: { below_days: { max: 1 } } };
-    const row = { tags: ['surf'], below_days: 3 };
+    const row = { tags: ['surf'] };
     assert.ok(matchesTag(row, tag));
     assert.equal(matchesTag(row, tag, false), false);
     assert.ok(matchesTag({ below_days: 1 }, tag, false));
@@ -167,7 +178,7 @@ test('manual Tags match the saved Tag filter; unsaved rule preview still require
     assert.ok(tagChanged(tag, { ...tag, role: 'label' }));
 });
 
-test('appearance edits save independently, survive renaming, and preserve manually assigned filter members', () => {
+test('appearance edits save independently, survive renaming, and preserve computed filter members', () => {
     const saved = { id: 'surf', name: 'Surf-20', filters: { below_days: { max: 1 } } };
     saved.appearance = tagAppearance(saved);
     assert.equal(saved.appearance.icon, 'surf');
@@ -181,14 +192,55 @@ test('appearance edits save independently, survive renaming, and preserve manual
     assert.equal(tagAppearance(result).icon, 'surf');
     assert.equal(saved.appearance.color, '#e4b400');
     const controls = Object.create(ScanControls.prototype);
-    controls.enabled = false;
+    controls.enabled = true;
+    controls.activeTag = saved.id;
     controls.holdingSymbols = new Set();
-    controls.preferences = { activeTag: saved.id, tags: [saved] };
+    controls.preferences = { activeList: 'focus', sort: 'default', tags: [saved] };
     controls.draft = draft;
-    const row = { status: 'focus', tags: ['surf'], manual_tags: ['surf'], below_days: 3 };
+    const row = { status: 'focus', tags: ['surf'] };
     assert.deepEqual(controls.visible([row]), [row]);
     draft.filters.below_days.max = 2;
     assert.deepEqual(controls.visible([row]), []);
+});
+
+test('Scan selection and an open draft end when switching modes', () => {
+    const controls = Object.create(ScanControls.prototype);
+    controls.render = () => {};
+    controls.session = 0;
+    const date = { options: [], value: '' };
+    const filter = {}, navigation = {};
+    const nodes = { 'scan-controls': filter, 'scan-navigation': navigation, 'scan-date': date };
+    const data = { board: [{ symbol: 'VISIBLE.US', status: 'focus', adr20: 5 }], dates: [],
+        preferences: { activeList: 'focus', sort: 'default', tags: [{ id: 'tag', name: 'Tag', filters: { adr20: { min: 10 } } }] } };
+    globalThis.document = { getElementById: id => nodes[id] };
+    try {
+        controls.update({ ...data, app_mode: 'scan' });
+        controls.activeTag = 'tag'; controls.resetDraft();
+        controls.draft.filters.adr20.min = 11;
+        controls.editorOpen = true;
+        assert.deepEqual(controls.visible(data.board), []);
+        controls.update({ ...data, app_mode: 'monitor' });
+        assert.equal(filter.hidden, true);
+        assert.equal(navigation.hidden, true);
+        assert.deepEqual(controls.visible(data.board), data.board);
+        controls.update({ ...data, app_mode: 'scan' });
+        assert.equal(controls.activeTag, null);
+        assert.equal(controls.editorOpen, false);
+        assert.deepEqual(controls.draft.filters, {});
+        assert.equal(controls.preferences.tags.length, 1);
+        assert.deepEqual(controls.visible(data.board), data.board);
+    } finally { delete globalThis.document; }
+});
+
+test('the Tag track is shared by both modes and MDV20 uses rounded compact amounts', () => {
+    const tagColumn = columns => columns.find(column => column.field === 'tags');
+    const monitor = tagColumn(listColumns(false, false));
+    assert.equal(monitor.label, '');
+    assert.deepEqual(tagColumn(listColumns(false, true, true)), monitor);
+    assert.deepEqual(tagColumn(listColumns(true, true, true)), monitor);
+    assert.equal(mdvText(15_600_000), '16M');
+    assert.equal(mdvText(999_950), '1M');
+    assert.equal(mdvText(null), '—');
 });
 
 

@@ -1,5 +1,107 @@
 # 验证记录
 
+## 2026-11-25 · Holdings 树线等宽
+
+本机 macOS 正式 Monitor 展开真实 Buy 和 Stop，浏览器实测两类分支的横竖线均为 1 px。Buy 为 Muted 灰实线，通往 Stop 的分支为浅灰虚线。本轮只核对展开样式。`git diff --check` 通过。
+
+## 2026-11-25 · Ext 零值和 Holdings 树线
+
+本机 macOS 正式 Monitor 在美东约 03:32 核对真实扩展报价。Focus 和 Holdings 的非零 Ext 保留两位小数，零值留空。展开真实 Buy 和 Stop，实测已成交横竖线为 2 px 灰色实线，通往活动 Stop 的分支为 1 px 浅灰虚线。Sold 和 Entry 无实盘样本，本轮以共用分支样式覆盖。
+
+TypeScript 构建、25 项名单和 Holdings 定向用例及 `git diff --check` 通过。浏览器只展开和收起订单明细。
+
+## 2026-11-25 · Holdings 汇总细线
+
+本机 macOS 正式 Monitor 页面在 2× 像素密度下实测 Total 上沿为 0.5 px，颜色与 Chart pane 分界线一致。TypeScript 构建、7 项 Chart 和 Holdings 定向用例及 `git diff --check` 通过。浏览器验证覆盖展开的 Holdings。
+
+## 2026-11-25 · Holdings 分隔线
+
+本机 macOS 正式 Monitor 页面展开 Holdings 后核对计算样式。表头上沿为 0 px、下沿为 1 px，Total 上沿为 1 px 实线，字重为 400。Focus 表头上方为 12 px。`git diff --check` 通过。本轮验证限于展开状态的显示样式。
+
+## 2026-11-25 · Monitor Focus 表头留白
+
+本机 macOS 正式 Monitor 页面实测 Focus 表头距卡片顶部 12 px，表头高度 24 px，仍为吸顶布局。`git diff --check` 通过。本轮浏览器验证覆盖 Monitor。
+
+## 2026-11-25 · Holdings 标题与名单工具栏
+
+本机 macOS 使用正式 Monitor 和 Scan 的真实数据验证。Holdings 展开和折叠时，标题在箭头右侧 5 px，账户净值完整可见，折叠后标题栏下方 12 px。Focus 使用 Symbol 列头旁的黑色计数，列头文字和行文字保持对齐。Scan 日期、未选中 Tag、折叠的 Filters 和计数均为 11 px 中性灰，展开 Filters 后文字及计数为黑色。工具栏下方留 6 px，两个模式按钮宽度一致。验证后恢复 Monitor 和原折叠状态。
+
+TypeScript 构建、25 项前端定向用例和 `git diff --check` 通过。验证只切换页面模式与折叠显示，未执行交易操作。
+
+## 2026-11-25 · Monitor 双卡与 Scan 准备进度
+
+本机 macOS 用正式服务约美东 02:28 的真实名单与 Schwab 数据核对。在默认、加宽及窄窗口下，Holdings 和 Focus 的行边界、ticker 与铃铛水平位置对齐，名单内无横向溢出。展开真实订单时 Holdings 按内容增高。Scan 的日期下拉透明，与 RFL 共用小 V。切出 Scan 后 Monitor 显示完整 Focus，切回时活动 Tag 已清除，8 个定义仍在。
+
+按当前 Scan 模式重启后，Longbridge 恢复 CONNECTED，Schwab 认证有效，偏好接口只返回名单、排序与 Tag 定义。真实 Massive 处于 Building daily bars 时，阶段文字在名单按钮与日期之间，1 px 原色进度线与左图分界高度差 0 px，轨道透明。空闲实线也在浏览器核对。验证使用盘前数据，未观察到 Regular 紧急颜色和未读波浪同时触发。
+
+TypeScript 构建、39 项前端定向用例与 `git diff --check` 通过。Scan 后端测试 10 项通过，旧有名单继承和分类断言共 3 项失败，用修改前的偏好实现复现相同结果。交易路径只读验证，未提交、修改或撤销订单。
+
+## 2026-11-25 · Holdings 紧凑列宽
+
+本机 Safari 使用正式服务的真实 Regular 持仓及 Buy、Entry、Stop 明细。在 680 px 和 900 px 面板下，表头、主行、展开明细、Total 逐列对齐，数据列坐标一致。列间距为 14 px，价格区到量能列仍为 2 px，增宽的 220 px 全部由操作列吸收。铃铛与 Focus 中心偏差至多 0.02 px。用隔离预览中的 `99,999` 和 `399,996` 核对，最小宽度约 666 px。TypeScript 构建、Holdings 列配置用例和 `git diff --check` 通过。浏览器实测覆盖 Regular 布局。
+
+## 2026-11-25 · Holdings 明细透明背景
+
+本机 macOS 浏览器用正式服务的真实账户快照展开 Buy、Entry、Stop，三类明细的计算背景均为透明。Sell 成交明细沿用同一条背景规则，当前快照无 Sold 样本。另在隔离预览中用 `99,999` 和 `399,996` 检查拟议的紧凑列宽，Regular 布局含展开明细约需 666 px，680 px 面板内金额完整且与 Total 对齐。本轮仅修改背景样式，`git diff --check` 通过。
+
+## 2026-11-25 · 共用 Symbol 行与 Holdings Grid
+
+本机 macOS 在美东 11 月 24 日 Regular 使用正式服务的真实名单、持仓和订单。Safari 测得 Monitor Holdings、Focus 及 Scan Focus、Discover、Excluded 的悬停前后字段位移均为 0 px。方向键从一只 Monitor Focus 切到下一只并聚焦目标行。核验后恢复原有 Monitor 模式和 Scan Focus 入口。
+
+浏览器核对 Holdings 的表头、主行、真实 Entry 和保护 Stop 明细及 Total 对齐。母单撤单按钮显示在 P/L Day，保护 Stop 隐藏自己的按钮。拉宽面板后各列仍对齐，Holdings 与 Focus 的铃铛中心横向偏差为 0 px。Scan 的 680 px 滚动区内表头与主行均为 912 px，共用横向滚动。
+
+TypeScript 构建、38 项前端定向用例和 `git diff --check` 通过。扩展时段的列配置由定向用例覆盖，尚未在扩展时段实测订单明细。全程未向券商提交、修改或撤销订单。
+
+## 2026-11-25 · 紧急未读波浪全白峰值
+
+本机 macOS 浏览器使用正式服务的 CSS，在独立样式预览中核对上行和回撤两档。白色波浪的遮罩峰值与持续流动时的图层不透明度均为 100%，普通档仍为 48% 和 85%，四种波浪均保留 6px 渐隐和 2.8s 周期。`git diff --check` 通过。本轮覆盖浏览器计算样式，未实测行情触发或声音脉冲。
+
+## 2026-11-25 · 紧急未读白色波浪
+
+本机 macOS 只读查看正式 Monitor 的 Regular 状态，确认有同档上行紧急未读，当时无同档持仓回撤紧急未读。浏览器使用正式服务的样式和共用行模板，在独立预览中对照 Focus 和 Holdings 两种白色波浪，确认边缘遮罩峰值从 0.48 提升到 0.85，渐隐仍为 6px，周期仍为 2.8s。本轮验证限于样式，`git diff --check` 通过。
+
+## 2026-11-25 · Holdings 单一标记与保护 Stop
+
+本机 macOS 正式 Monitor 在美东 11 月 24 日约 12:21 读取到已认证的 Schwab 账户和真实 Regular 行情。默认宽度下，Holdings 与 Focus 两个铃铛中心的横坐标差为 0px。真实 Entry 与保护 Stop 各占一行，Stop 预估盈亏与母单计划价和子单股数一致。真实 Buy 到独立 Stop 的树线从 Buy 分叉点转为虚线，两个活动 Stop 都使用实心圆。浏览器确认可撤母单和独立 Stop 的 `×` 位于 Regular 的 P/L Day 列，子 Stop 隐藏自己的 `×`。
+
+TypeScript 构建、38 项前端定向用例和 `git diff --check` 通过。正式账户观察到单个 `Entry` 或 `NEW` 标记，`Add`、子单去重以及缺买入价时留空由离线用例覆盖。扩展时段位置和自动提醒声音未做实盘验收。全程仅展开和收起本地明细，未向券商提交、修改或撤销订单。
+
+## 2026-11-25 · Holdings Entry 行情和展开明细
+
+本机 macOS 正式 Monitor 在美东 11 月 24 日 Regular 约 11:14 读取到 3 条真实 Entry，改动前均无盘中状态。按原参数重启后，Longbridge 恢复连接并提供 27 条盘中状态。Schwab 返回 `auth_required`，真实 Entry、订单树及自动提醒待账户重新授权后核对。
+
+TypeScript 构建、23 项前端定向用例、17 项后端定向用例和 `git diff --check` 通过。用例覆盖三类行共用指标规则、Entry 未读导航、买入挂单转为持仓、ADR 触发与降级清除未读。后端用临时库验证通知，不播放声音。整个验证未向券商提交、修改或撤销订单。
+
+## 2026-11-24 · 交易标尺整股档位
+
+本机 macOS 使用美东 10:33 的正式 Monitor ADMA 行情和 Schwab 报价。Buy Market 与 Buy Stop 用原生滑块键盘操作核对左端 1 股、金额预览、精确右端及相同滑轨宽度。验证后退出策略。实际账户当时无持仓，卖出比例和真实 Stop 数量使用离线用例验证。
+
+TypeScript 构建、23 项交易前端定向用例和 `git diff --check` 通过。离线覆盖等距档位、单股和无可选股数、拖动期间报价更新及买卖和 Stop 的请求数量。本轮未向券商提交、修改或撤销订单。
+
+## 2026-11-24 · 成交额图例透明背景
+
+本机 macOS 在美东 10:16 使用正式 Monitor 行情检查 Daily 与 Intraday，两个图例的计算样式均为完全透明。验证覆盖 Monitor 双图，`git diff --check` 通过。
+
+## 2026-11-24 · 成交额图例右侧留白与超均值强调
+
+本机 macOS 使用美东 10:13 的正式 Monitor 行情。Daily 与 Intraday 实测两列间距 8px，图例离右轴 2px，右内距 2px。IBTA 的盘中 293% 显示为 EMA10 蓝色粗体，低于 100% 的显示值用黑色常规字。TypeScript 构建和 6 项图表用例通过，用例覆盖显示为 100% 的边界及离开十字线后的样式复位。正式页面验证范围为 Monitor 双图。
+
+## 2026-11-24 · MDV20 单位颜色与成交额列对齐
+
+本机 macOS 正式 Monitor 页面使用美东 10:06 的真实行情。浏览器确认 Daily 的 MDV20 单位与标题同为 `#727a85`，Daily 与 Intraday 的成交额图例均为名称右对齐、数值左对齐，两列间距 4px。范围为 Monitor 双图的样式核对，`git diff --check` 通过。
+
+## 2026-11-24 · Daily MDV20 与成交额图例
+
+本机 macOS 正式 Monitor 页面使用美东 09:59 的真实 Longbridge 行情。浏览器核对 Daily MDV20 的数字 15px、单位 13px 和 2px 间距。Daily 与 Intraday 图例在各自成交额 pane 右上角按两行显示，名称靠左，数值靠右。TypeScript 构建、21 项图表与 Scan 定向用例和 `git diff --check` 通过。浏览器验证覆盖 Monitor 双图。
+
+## 2026-11-24 · 名单 Tag、财报与金额格式
+
+本机 macOS 使用正式服务、2026-11-23 Massive 截面、Longbridge 实时行情与本地 Nasdaq 财报缓存。按原参数重启后，Longbridge 恢复 CONNECTED，正式名单 API 不再返回人工 Tag 字段。检查 41 份当前及历史 workspace，未发现旧字段。使用真实截面的临时副本验证旧注记清理、重新计算与落盘。
+
+- 美东 09:23 至 09:31 在 Scan 与 Monitor 检查了盘前和 Regular。盘前 Ext 到首个 Tag 图标为 16px。开盘后两模式都显示盘中状态列，首个图标仍逐行对齐。Monitor 的 680px 面板可见 Tag。Scan Focus 同宽需要横向滚动，拉宽后可见完整列。实际样本每行最多三个图标。
+- 真实财报样本验证整句灰色常规字和亮红粗体。检查 Scan 与 Daily 的整数 MDV20，以及 Daily、Intraday 的一位小数 Dollar Vol，并在浏览器确认成交额坐标轴和 tooltip 省略美元符号。30 天边界、当天文案和轴格式另有定向用例覆盖。
+- TypeScript 构建、42 项前端定向用例、17 项后端定向用例和 `git diff --check` 通过。真实持仓行及订单写入未做本轮实测。
+
 ## 2026-11-24：方向键选股与鼠标悬停
 
 本机 macOS 正式页面验证 Monitor 和 Scan。鼠标停在原行时按方向键，原行仍匹配浏览器 hover，但灰底与仅悬停时显示的操作消失。用鼠标点回原行的 Tags 控件后灰底恢复，选中仍在键盘切到的行。验证后恢复 Monitor。Holdings 当时为空，本轮未实测持仓行。TypeScript 构建、8 项名单交互用例和 git diff --check 通过。

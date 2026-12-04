@@ -1,13 +1,13 @@
-import { $, money, compact, extendedQuote, type Ticker } from './types.js';
+import { $, money, mdvText, extendedQuote, type Ticker } from './types.js';
 import type { ScanControls } from './scan.js';
 import type { MassiveState } from './types.js';
-import { tagRole, type Preferences } from './tags.js';
+import type { Preferences } from './tags.js';
 import { tagLogo } from './tag-appearance.js';
 import { post } from './api.js';
-import { collapseKey, countBadge, growthValue, listColumns, listSections, rowTags, sectionKey, type ListColumn, type ListSection } from './board.js';
-import { attentionState, attentionAppearance, autoAlertButton } from './attention.js';
-import { symbolRow } from './symbol-row.js';
-import { rankedRows, stateAppearance, adrText, adrTitle, volumeBadge, type IntradayState } from './intraday-state.js';
+import { collapseKey, countBadge, growthValue, listColumns, listSections, rowTags, sectionKey, type ListSection } from './board.js';
+import { attentionState, autoAlertButton } from './attention.js';
+import { adjacentSymbol, extendedPercentText, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow, type ListColumn } from './symbol-row.js';
+import { rankedRows, type IntradayState } from './intraday-state.js';
 
 export type ListState = { schwab?: import('./schwab-data.js').SchwabState | null; trading_enabled?: boolean; type?: string; board: Ticker[]; editable: boolean; mode?: string; app_mode?: 'scan' | 'monitor'; mock?: boolean; date?: string; dates?: string[]; preferences?: Preferences; workspace_error?: string | null; notice?: string; holding_symbols?: string[]; current_regular_session?: boolean; massive?: MassiveState | null; scan_running?: boolean; intraday?: IntradayState };
 
@@ -21,7 +21,6 @@ export class Watchlist {
     keyboardEnabled = true;
     private editable = false;
     private collapsed = new Set<string>();
-    private manualEditor = '';
     private preferences?: Preferences;
     private rows = new Map<string, HTMLElement>();
     private key = '';
@@ -36,16 +35,18 @@ export class Watchlist {
     private suppressClick = false;
     private regularSession = false;
     private columnsKey = '';
+    private readonly focusCount = countBadge(0);
     private intraday: IntradayState = { enabled: false, symbols: {} };
     attention = attentionState();
     private get stateVisible() { return this.intraday.enabled && this.regularSession && (!this.scan?.enabled || this.scan.activeList === 'focus'); }
     private get inPlayActive() { return this.stateVisible && !this.search; }
+    private get priceEnd() { return this.stateVisible ? 'cum-vol' : 'tags'; }
     canPause(symbol: string) {
         return this.editable && this.attention.eligible.has(symbol) && this.tickers.some(t => t.symbol === symbol && t.status === 'focus');
     }
 
     constructor(private onSelect: (symbol: string) => void, private onUpdate: (data: ListState) => void,
-                private toggleAutoPause: (symbol: string) => void) {
+                private toggleAutoPause: (symbol: string) => void, private width: (value: number) => void) {
         this.input.addEventListener('focus', () => { if (!this.search) this.beginSearch(); });
         this.input.addEventListener('input', () => this.changeSearch());
         $('symbols').addEventListener('click', event => {
@@ -57,15 +58,6 @@ export class Watchlist {
             }
             const add = target.closest<HTMLElement>('[data-add]');
             if (add) { this.beginSearch(add.dataset.add!, add.dataset.list ?? 'focus'); return; }
-            const edit = target.closest<HTMLElement>('[data-tag-edit]');
-            if (edit) { this.manualEditor = this.manualEditor === edit.dataset.tagEdit ? '' : edit.dataset.tagEdit!; this.render(); return; }
-            const tagToggle = target.closest<HTMLElement>('[data-manual-tag]');
-            if (tagToggle) {
-                const item = this.tickers.find(t => t.ticker === tagToggle.dataset.ticker)!;
-                const tags = new Set(item.manual_tags ?? []);
-                if (tags.has(tagToggle.dataset.manualTag!)) tags.delete(tagToggle.dataset.manualTag!); else tags.add(tagToggle.dataset.manualTag!);
-                void this.mutate({ action: 'tag', ticker: item.ticker, tags: [...tags] }); return;
-            }
             if (target.closest('[data-candidate]')) { void this.commitSearch(); return; }
             const toggle = target.closest<HTMLElement>('[data-toggle]');
             if (toggle) {
@@ -86,7 +78,7 @@ export class Watchlist {
         $('symbols').addEventListener('pointerdown', event => {
             const target = event.target as HTMLElement;
             const row = target.closest<HTMLElement>('[data-symbol]');
-            if (!row || target.closest('button:not(.ticker),input,.manual-tag-editor') || !this.editable || this.busy || event.button !== 0 ||
+            if (!row || target.closest('button:not(.ticker),input') || !this.editable || this.busy || event.button !== 0 ||
                 (row.dataset.pinned !== 'true' && (row.dataset.inPlay === 'true' || !this.scan?.manualOrder || row.dataset.list === 'excluded'))) return;
             this.dragStart = { ticker: row.dataset.ticker!, x: event.clientX, y: event.clientY };
         });
@@ -101,9 +93,9 @@ export class Watchlist {
                 row?.classList.add('dragging');
             }
             event.preventDefault();
-            const scroller = $('symbols').parentElement!;
+            const scroller = $('list-body');
             const bounds = scroller.getBoundingClientRect();
-            if (event.clientY < bounds.top + 24) scroller.scrollTop -= 18;
+            if (event.clientY < bounds.top + $('list-columns').offsetHeight + 24) scroller.scrollTop -= 18;
             if (event.clientY > bounds.bottom - 24) scroller.scrollTop += 18;
             const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
             const section = target?.closest<HTMLElement>('[data-section]');
@@ -178,17 +170,13 @@ export class Watchlist {
         event.preventDefault();
         const direction = event.key === 'ArrowDown' ? 1 : -1;
         if (event.shiftKey) { if (canEdit) void this.swapSelected(direction); return; }
-        const rows = [...this.rows.values()];
-        if (!rows.length) return;
-        const index = rows.findIndex(row => row.dataset.symbol === this.selected);
-        const next = Math.max(0, Math.min(rows.length - 1, index + direction));
-        this.selectRow(rows[next].dataset.symbol!);
-        rows[next].scrollIntoView({ block: 'nearest' });
+        const next = adjacentSymbol(this.rows.keys(), this.selected, direction);
+        if (next) this.selectRow(next, true);
     }
 
-    private selectRow(symbol: string) {
+    private selectRow(symbol: string, scroll = false) {
         this.onSelect(symbol);
-        this.rows.get(symbol)?.focus({ preventScroll: true });
+        revealSymbolRow(this.rows.get(symbol), scroll);
     }
 
     private jumpSection(direction: number) {
@@ -199,8 +187,7 @@ export class Watchlist {
         if (!target) return;
         this.collapsed.delete(target.querySelector<HTMLElement>('[data-toggle]')!.dataset.toggle!);
         const symbol = target.dataset.firstSymbol!;
-        this.render(); this.selectRow(symbol);
-        this.rows.get(symbol)?.scrollIntoView({ block: 'nearest' });
+        this.render(); this.selectRow(symbol, true);
     }
 
     async jumpUnread() {
@@ -410,46 +397,32 @@ export class Watchlist {
     }
 
     private createRow(ticker: Ticker, columns: ListColumn[], scan: boolean) {
-        const row = document.createElement('div'); row.className = 'symbol-row';
-        row.tabIndex = -1;
+        const { row, cells, name } = symbolRow(ticker.ticker, columns, this.priceEnd);
         row.dataset.renderKey = this.rowKey(ticker);
         row.dataset.symbol = ticker.symbol; row.dataset.ticker = ticker.ticker; row.dataset.list = ticker.status;
         row.dataset.pinned = String(!!ticker.pinned);
         const tags = this.preferences?.tags ?? [];
         const definitions = new Map(tags.map(tag => [tag.id, tag]));
         for (const column of columns) {
-            const cell = document.createElement(column.field === 'symbol' || column.field === 'tags' || column.field === 'actions' ? 'div' : 'span');
-            cell.dataset.field = column.field;
+            const cell = cells[column.field];
             if (column.field === 'symbol') {
-                cell.className = 'scan-symbol';
-                const name = document.createElement('button'); name.className = 'ticker'; name.textContent = ticker.ticker;
-                name.setAttribute('aria-label', `Select ${ticker.ticker}`);
+                cell.classList.add('scan-symbol');
                 const mark = document.createElement('span'); mark.className = 'warn'; mark.textContent = '!'; mark.hidden = true;
-                name.append(mark); cell.append(name);
+                name.append(mark);
                 if (ticker.is_new) {
                     const flag = document.createElement('span'); flag.className = 'symbol-flag new';
                     flag.textContent = 'NEW'; cell.append(flag);
                 }
             } else if (column.field === 'growth') {
-                cell.className = 'growth-cell'; cell.title = '1M / 3M / 6M return from low';
+                cell.classList.add('growth-cell'); cell.title = '1M / 3M / 6M return from low';
                 for (const field of ['rfl1m', 'rfl3m', 'rfl6m']) {
                     const value = document.createElement('span'); value.dataset.growth = field; cell.append(value);
                 }
             } else if (column.field === 'tags') {
-                cell.className = 'row-tags';
-                const ids = rowTags(ticker);
-                for (const id of ids.slice(0, 3)) cell.append(tagLogo(definitions.get(id) ?? { name: id }, ticker.manual_tags?.includes(id)));
-                if (ids.length > 3) {
-                    const more = document.createElement('span'); more.className = 'tag-overflow'; more.textContent = '+' + (ids.length - 3);
-                    more.title = ids.slice(3).map(id => (definitions.get(id)?.name ?? id) +
-                        (ticker.manual_tags?.includes(id) ? ' · Manual · today only' : '')).join('\n');
-                    more.setAttribute('aria-label', more.title); cell.append(more);
-                }
-                const edit = document.createElement('button'); edit.dataset.tagEdit = ticker.ticker; edit.className = 'tag-edit'; edit.textContent = 'Tags';
-                edit.title = 'Add manual Tags for today'; edit.hidden = ticker.section === 'hidden'; edit.disabled = !this.editable;
-                edit.setAttribute('aria-expanded', String(this.manualEditor === ticker.ticker)); cell.append(edit);
+                cell.classList.add('row-tags');
+                for (const id of rowTags(ticker).slice(0, 4)) cell.append(tagLogo(definitions.get(id) ?? { name: id }));
             } else if (column.field === 'actions') {
-                cell.className = 'row-actions'; cell.hidden = !this.editable;
+                cell.classList.add('row-actions'); cell.hidden = !this.editable;
                 const pin = document.createElement('button'); pin.className = 'pin-ticker icon-button'; pin.dataset.pin = ticker.ticker;
                 pin.title = `${ticker.pinned ? 'Unpin' : 'Pin'} ${ticker.ticker}`;
                 pin.setAttribute('aria-label', pin.title); pin.setAttribute('aria-pressed', String(!!ticker.pinned));
@@ -476,43 +449,14 @@ export class Watchlist {
                 }
                 if (ticker.status === 'focus') cell.append(autoAlertButton(ticker.symbol, this.toggleAutoPause));
             }
-            row.append(cell);
         }
-        const priceEnd = columns.findIndex(column => ['cum-vol', 'tags'].includes(column.field));
-        row.style.setProperty('--price-end', String(priceEnd + 1));
-        row.querySelectorAll<HTMLElement>('[data-field]').forEach((cell, index) => {
-            cell.style.gridColumn = String(index + 1); cell.style.gridRow = '1';
-            if (index < priceEnd) cell.classList.add('price-cell');
-        });
-        symbolRow(row);
         this.rows.set(ticker.symbol, row);
         return row;
     }
 
-    private appendManualEditor(section: HTMLElement, ticker: Ticker) {
-        if (this.manualEditor !== ticker.ticker || !this.editable || ticker.section === 'hidden') return;
-        const editor = document.createElement('div'); editor.className = 'manual-tag-editor';
-        for (const tag of this.preferences?.tags ?? []) {
-            if (!['setup', 'label'].includes(tagRole(tag))) continue;
-            const button = document.createElement('button'); button.dataset.manualTag = tag.id; button.dataset.ticker = ticker.ticker;
-            button.textContent = tag.name; button.setAttribute('aria-pressed', String(ticker.manual_tags?.includes(tag.id) ?? false));
-            button.title = 'Manual · today only'; editor.append(button);
-        }
-        section.append(editor);
-    }
-
     private updateRow(ticker: Ticker, row: HTMLElement, scan: boolean) {
         const state = this.stateVisible ? this.intraday.symbols[ticker.symbol] : undefined;
-        stateAppearance(row, state);
-        attentionAppearance(row, ticker.symbol, this.attention);
-        const adr = row.querySelector<HTMLElement>('[data-field="state-adr"]');
-        if (adr) { adr.textContent = adrText(state, true); adr.title = adrTitle(state); }
-        for (const [field, value] of [['cum-vol', state?.cum_vol], ['local-vol', state?.local_vol]] as const) {
-            const cell = row.querySelector<HTMLElement>(`[data-field="${field}"]`);
-            if (cell) volumeBadge(cell, value, true);
-        }
-        row.classList.toggle('active', ticker.symbol === this.selected);
-        row.querySelector('.ticker')!.setAttribute('aria-pressed', String(ticker.symbol === this.selected));
+        updateSymbolRow(row, ticker.symbol, ticker.symbol === this.selected, state, this.attention);
         const errors = [...(ticker.errors ?? []), ...(ticker.quote?.error ? ['Quote: ' + ticker.quote.error] : [])];
         const mark = row.querySelector<HTMLElement>('.warn')!; mark.hidden = !errors.length; mark.title = errors.join('\n');
         row.querySelectorAll<HTMLButtonElement>('.row-actions button').forEach(button => { button.disabled = this.busy || this.scan?.busy === true; });
@@ -528,21 +472,21 @@ export class Watchlist {
         if (scan) {
             value('price', money(ticker.close));
             value('adr', ticker.adr20 == null ? '—' : ticker.adr20.toFixed(1) + '%');
-            value('mdv', ticker.mdv20 == null ? '—' : '$' + compact(ticker.mdv20));
+            value('mdv', mdvText(ticker.mdv20));
             row.querySelectorAll<HTMLElement>('[data-growth]').forEach(cell => { cell.textContent = growthValue(ticker[cell.dataset.growth!]); });
             return;
         }
         const regular = ticker.quote?.regular, extended = extendedQuote(ticker.quote);
         const change = !regular?.prev_close ? null : (regular.last_price / regular.prev_close - 1) * 100;
         const ext = !extended || !regular?.last_price ? null : (extended.last_price / regular.last_price - 1) * 100;
-        const percent = (n: number | null, empty: string) => n == null ? empty : `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
         value('price', money(regular?.last_price), 'Regular last price');
-        value('change', percent(change, '—'), '', change);
-        value('ext', percent(ext, ''), extended ? `${extended.trade_session}: change from regular close` : '', ext);
+        value('change', change == null ? '—' : `${change > 0 ? '+' : ''}${change.toFixed(2)}%`, '', change);
+        const extendedText = extendedPercentText(ext);
+        value('ext', extendedText, extended ? `${extended.trade_session}: change from regular close` : '', extendedText ? ext : null);
     }
 
     private rowKey(ticker: Ticker) {
-        return JSON.stringify([ticker.symbol, ticker.status, ticker.section, ticker.pinned, rowTags(ticker), ticker.manual_tags, ticker.is_new]);
+        return JSON.stringify([ticker.symbol, ticker.status, ticker.section, ticker.pinned, rowTags(ticker), ticker.is_new]);
     }
 
     private sections(original: Ticker[], list = this.scan?.activeList ?? 'focus', inPlay = this.inPlayActive) {
@@ -566,21 +510,25 @@ export class Watchlist {
         const sections = this.sections(original);
         const visible = sections.flatMap(section => section.items);
         $('symbol-count').textContent = String(visible.length);
+        this.focusCount.textContent = String(visible.length);
         const scan = this.scan?.enabled === true;
         const columns = listColumns(scan, this.regularSession, this.stateVisible);
         const columnsKey = JSON.stringify(columns);
         const previousColumnsKey = this.columnsKey;
         if (columnsKey !== this.columnsKey) {
             this.columnsKey = columnsKey;
-            document.querySelector<HTMLElement>('.watchlist')!.style.setProperty('--list-columns', columns.map(column => column.width).join(' '));
-            $('list-columns').replaceChildren(...columns.map(column => {
-                const cell = document.createElement('span'); cell.dataset.field = column.field; cell.textContent = column.label;
+            const content = $('list-content'), header = $('list-columns');
+            setListColumns(content, columns, this.priceEnd);
+            listHeader(header, columns, (cell, column) => {
                 if (column.field === 'growth') {
-                    cell.className = 'sort-column';
+                    cell.className = 'list-select';
                     cell.append(this.scan!.sortControl);
+                } else if (!scan && column.field === 'symbol') {
+                    cell.append(' ', this.focusCount);
                 }
-                return cell;
-            }));
+            });
+            header.hidden = false;
+            this.width(listMinimumWidth(header, content));
         }
         const candidate = this.search?.candidate;
         const showCandidate = candidate && !this.scan?.isHolding(candidate.ticker + '.US') && !this.tickers.some(t => t.ticker === candidate.ticker);
@@ -589,9 +537,9 @@ export class Watchlist {
         $('list-columns').hidden = !!this.search && !visible.length;
         if (this.search) $('list-notice').textContent = this.search.message;
         const key = JSON.stringify([visible.map(t => [this.rowKey(t), extracted.has(t.symbol)]), columnsKey,
-            [...this.collapsed], this.editable, tags, this.manualEditor, this.search?.section, showCandidate ? candidate : null]);
+            [...this.collapsed], this.editable, tags, this.search?.section, showCandidate ? candidate : null]);
         if (key !== this.key) {
-            const scroller = $('symbols').parentElement!, top = scroller.scrollTop, left = scroller.scrollLeft;
+            const scroller = $('list-body'), top = scroller.scrollTop;
             const focused = document.activeElement as HTMLElement | null;
             const oldRows = new Map(this.rows), reuse = this.key && columnsKey === previousColumnsKey;
             this.key = key; this.rows.clear();
@@ -624,7 +572,7 @@ export class Watchlist {
                         const old = oldRows.get(ticker.symbol);
                         const row = reuse && old?.dataset.renderKey === this.rowKey(ticker) ? old : this.createRow(ticker, columns, scan);
                         row.dataset.inPlay = String(!!group.inPlay);
-                        this.rows.set(ticker.symbol, row); section.append(row); this.appendManualEditor(section, ticker);
+                        this.rows.set(ticker.symbol, row); section.append(row);
                     }
                 }
                 fragment.append(section);
@@ -634,11 +582,10 @@ export class Watchlist {
                 const empty = document.createElement('div'); empty.className = 'empty-list'; empty.textContent = 'No symbols'; $('symbols').append(empty);
             }
             if (focused?.isConnected) focused.focus({ preventScroll: true });
-            scroller.scrollTop = top; scroller.scrollLeft = left;
+            scroller.scrollTop = top;
         }
         const result = $('symbols').querySelector<HTMLButtonElement>('[data-candidate]');
         if (result) result.disabled = this.busy;
-        $('symbols').querySelectorAll<HTMLButtonElement>('[data-manual-tag]').forEach(button => { button.disabled = this.busy; });
         for (const ticker of visible) {
             const row = this.rows.get(ticker.symbol);
             if (row) this.updateRow(ticker, row, scan);

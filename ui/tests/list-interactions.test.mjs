@@ -115,7 +115,7 @@ test('saving skips transient first-row fallback; failure and ordinary edits do n
         await list.mutate({ action: 'hide', ticker: 'A' }, a);
         assert.deepEqual(choices, ['B.US']);
         choices.length = 0;
-        await list.mutate({ action: 'tag', ticker: 'B', tags: [] });
+        await list.mutate({ action: 'move', ticker: 'B', list_name: 'discover', section: 'unclassified', index: 0 });
         assert.deepEqual(choices, []);
         globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: 'Could not save' }) });
         await list.mutate({ action: 'hide', ticker: 'B' }, list.tickers[0]);
@@ -128,9 +128,9 @@ test('unread Focus navigation shares section order, includes folded and filtered
     const list = listFixture(), choices = [], scrolls = [];
     const scan = Object.create(ScanControls.prototype);
     const tags = ['surf', 'bounce'].map(id => ({ id, name: id, role: 'setup', filters: {} }));
-    Object.assign(scan, { enabled: true, holdingSymbols: new Set(['HELD.US']), preferences: { activeList: 'discover', activeTag: 'surf', sort: 'default', tags },
+    Object.assign(scan, { enabled: true, activeTag: 'surf', holdingSymbols: new Set(['HELD.US']), preferences: { activeList: 'discover', sort: 'default', tags },
         draft: { id: 'surf', filters: { adr20: { min: 99 } } }, useAssignedTags: () => true });
-    const draft = scan.draft, preferences = structuredClone(scan.preferences);
+    const draft = scan.draft, activeTag = scan.activeTag;
     scan.render = () => {};
     scan.persist = async () => {};
     list.scan = scan;
@@ -146,7 +146,7 @@ test('unread Focus navigation shares section order, includes folded and filtered
     assert.deepEqual(choices, ['PIN.US', 'UP.US', 'NORMAL.US']);
     assert.deepEqual(scrolls, ['PIN']);
     assert.equal(scan.activeList, 'focus');
-    assert.equal(scan.preferences.activeTag, preferences.activeTag);
+    assert.equal(scan.activeTag, activeTag);
     assert.equal(scan.draft, draft);
     assert.equal(list.collapsed.size, 0);
     assert.ok(list.attention.unread.has('HELD.US') && list.attention.unread.has('OTHER.US'));
@@ -167,17 +167,24 @@ test('ordinary list updates keep a chart selection hidden by a Tag filter withou
     } finally { delete globalThis.document; }
 });
 
-test('Holdings unread navigation follows account-row order and opens the table', () => {
-    const list = Object.create(SchwabHoldings.prototype), choices = [];
+test('Holdings unread navigation opens the list and includes Entries in account-row order', () => {
+    const list = Object.create(SchwabHoldings.prototype), choices = [], revealed = [];
     Object.assign(list, { collapsed: true, sort: 'market_value', regular: false, states: { enabled: false, symbols: {} },
-        attention: { unread: new Map(['A.US', 'B.US'].map(symbol => [symbol, {symbol,direction:'up',level:1,fired_at:1}])), playing: new Map() },
+        attention: { unread: new Map(['A.US', 'B.US', 'ENTRY.US', 'SOLD.US'].map(symbol => [symbol, {symbol,direction:'up',level:1,fired_at:1}])),
+            playing: new Map(), eligible: new Set(['ENTRY.US', 'SOLD.US']) },
+        nodes: new Map([['ENTRY.US', { row: { focus: () => revealed.push('focus'), scrollIntoView: () => revealed.push('scroll') } }]]),
         data: { rows: [
             { ticker: 'A', symbol: 'A.US', kind: 'holding', position: { market_value: '3' } },
             { ticker: 'B', symbol: 'B.US', kind: 'holding', position: { market_value: '2' } },
+            { ticker: 'ENTRY', symbol: 'ENTRY.US', kind: 'entry', position: null },
+            { ticker: 'SOLD', symbol: 'SOLD.US', kind: 'sold', position: null },
         ] } });
     list.select = (symbol, key) => { choices.push([symbol, key]); list.attention.unread.delete(symbol); };
     list.render = () => {};
-    list.jumpUnread(); list.jumpUnread(); list.jumpUnread();
-    assert.deepEqual(choices, [['A.US', 'A.US'], ['B.US', 'B.US']]);
+    list.jumpUnread(); list.jumpUnread(); list.jumpUnread(); list.jumpUnread();
+    assert.deepEqual(choices, [['ENTRY.US', 'ENTRY.US'], ['A.US', 'A.US'], ['B.US', 'B.US']]);
+    assert.deepEqual(revealed, ['focus', 'scroll']);
+    assert.equal(list.canPause('ENTRY.US'), true);
+    assert.equal(list.canPause('SOLD.US'), false);
     assert.equal(list.collapsed, false);
 });

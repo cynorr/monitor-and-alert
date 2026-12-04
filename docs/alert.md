@@ -109,13 +109,13 @@
 - 多持仓批次共享symbol未读状态；Focus转入Holdings后提示跟随。未读与播放提示仅作用于symbol row，不作用于任何section或Holdings标题；折叠后不在标题汇总提示，展开本身不标记已读。
 - 未读状态立即持久化，仅在触发所属的Regular内有效，达到实际收盘时间即失效，包含提前收盘；不跨夜、周末或休市日保留。睡眠跨过收盘则唤醒后清理，后台关闭则下次启动清理；首次输出状态前清除已失效记录。同一Regular内刷新、重连、后台/Mac重启恢复未读，选中的symbol仍按上述统一已读规则处理。播放状态仅存在于内存，不补报或补播。
 - 清理独立使用后台时钟、现有纽约交易日历与fired_at；复用Alert维护和状态输出入口，不绑定Massive、Refresh、workspace日期或Holdings准备完成，不新增定时服务、数据表或期限字段。收盘清理不改变手动价格线、generation、原七天期限或触发状态。
-- Focus 上行 ADR 的未读恢复与撤回规则见 [Intraday State](intraday-state.md#声音与恢复)。快捷键、顺序及折叠行为见 [List 未读导航](list-interactions.md#未读-alert-导航)。
+- Candidate 上行 ADR 的未读恢复与撤回规则见 [Intraday State](intraday-state.md#声音与恢复)。快捷键、顺序及折叠行为见 [List 未读导航](list-interactions.md#未读-alert-导航)。
 - 灰线触发后立即保留，拖动成功重新激活为黑线；普通row点击、声音结束或未读处理均不自动删除价格线。有效期、出范围与主动删除仍按原规则执行。
 - 图形与配色只在 [Logo / Icon](ui.md#alert-图形) 维护；错误提示沿用现有简短错误入口。
 
 ## 暂停自动报警
 
-- 当前 Focus 和持仓主行可按 symbol 暂停 ADR 与 EMA 自动报警，盘前也能设置。圆形按钮和 M 共用同一操作，图标见 [Logo / Icon](ui.md#操作与状态图标)。状态保存在后台，同一美东自然日重启可恢复，纽约时间午夜自动重置。
+- 当前 Focus、活动 Entry 和真实余仓主行可按 symbol 暂停 ADR 与 EMA 自动报警，盘前也能设置。圆形按钮和 M 共用同一操作，图标见 [Logo / Icon](ui.md#操作与状态图标)。状态保存在后台，同一美东自然日重启可恢复，纽约时间午夜自动重置。
 - 暂停时删除该 symbol 最新未读中的自动报警，并阻止之后的自动声音和未读波浪。已经开始的短声自然播完。恢复后等待下一次新触发。
 - 手动价格线、其声音和未读单独生效。暂停期间继续接收行情并计算盘中状态、量比与排序。
 
@@ -142,7 +142,7 @@
 
 - Regular 两方向、到达、跳价、同秒不同价格、重复/旧 snapshot；扩展时段不触发、不更新起点，新 Regular 日和重启/恢复首价不补报。
 - 鼠标水平线价格、两位小数、同 symbol 多 Alert、Scan/Monitor 共用、不同周期同步、选择/退格/拖动与原生图表手势。
-- Discover/全部 Excluded 创建立即入 Focus；丢弃旧自动/人工 Tag 与人工 section，按当前 Focus 规则重新分类；无匹配入 Unclassified，新入组首位；手动移入得到相同结果。
+- Discover/全部 Excluded 创建立即入 Focus；丢弃来源 Tag 和人工 section，按当前 Focus 规则重新分类；无匹配入 Unclassified，新入组首位；手动移入得到相同结果。
 - 持久化、Triggered 不重复、拖动重新激活、已读不修改价格线/generation、到期及 Focus/Holdings 联合范围、当天清仓保留和次日移除。
 - 未读提醒、选图即读、到期、Focus ADR 撤回、当天暂停与手动线独立；浏览器后台或退出时仍有声音；声音只随新触发播放、失败提示和退出清理，以及两版 macOS 的实际听辨。
 - TypeScript 变更后执行 `npm run build --prefix ui`；Python 只跑涉及本次行为的定向用例。真实行情限定当前允许范围中的少量 symbols 并规定结束条件，不建立故障注入、回放或压力测试框架。
