@@ -200,6 +200,7 @@ class MarketService:
 
     def window_ready(self, symbol, tf, now=None):
         now = int(self.now()) if now is None else now
+        tf = '30m' if tf == '1h' else tf
         if self.broker is None:
             return self.validator.check(symbol, tf, now)['complete']
         return self.session[0] == self.calendar.window_session(now)[0] and self.sync[symbol, tf].complete
@@ -230,10 +231,14 @@ class MarketService:
 
     def candle_priority(self, key):
         symbol, tf = key
-        order = ('5m', '15m', '1d', '30m', '1h', '2h')
-        selected = symbol == self.focus[0] and tf in ('5m', '1d', self.focus[1])
+        order = ('5m', '15m', '1d', '30m')
+        selected = symbol == self.focus[0] and tf in self._focus_periods()
         return (0 if selected else 1 if tf in ('5m', '15m') else 2,
                 self.symbols.index(symbol), order.index(tf))
+
+    def _focus_periods(self):
+        selected = self.focus[1]
+        return ('5m', '1d', '30m' if selected == '1h' else selected)
 
     def priority(self, key):
         symbol, tf = key
@@ -242,7 +247,7 @@ class MarketService:
         order = ('5m', '1d', *PHASES[2:])
         if not state.refresh:
             return (-2 if selected else -1, 0)
-        if selected and tf in ('5m', '1d', self.focus[1]):
+        if selected and tf in self._focus_periods():
             return (0, order.index(tf))
         return (1 if tf in ('5m', '1d') else 2, self.symbols.index(symbol), order.index(tf))
 
@@ -439,8 +444,9 @@ class MarketService:
             if symbol is None:
                 raise ValueError('symbol is required')
             tf = query.get('timeframe', ['5m'])[0]
-            if tf not in PHASES:
-                raise ValueError('timeframe must be ' + ', '.join(PHASES))
+            periods = ('1d', *INTRADAY)
+            if tf not in periods:
+                raise ValueError('timeframe must be ' + ', '.join(periods))
             return {'symbol': symbol, 'timeframe': tf, 'adjust_type': 'ForwardAdjust',
                     'session': 'regular', 'closed_only': True,
                     'current': self.window_ready(symbol, tf, now),

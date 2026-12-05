@@ -13,7 +13,7 @@ from data_service.longbridge.history import BarDownloader
 from data_service.http_api import create_app
 from data_service.indicators import series, preview, daily_summary
 from data_service.market import MarketService
-from data_service.storage import BarStore, Bar
+from data_service.storage import BarStore, Bar, bar_row
 from data_service.longbridge.client import RateLimiter
 from test_data_service import cal, store, at, bar, raw
 
@@ -58,7 +58,6 @@ def test_summary_uses_recent_twenty_records_for_sparse_history(store, cal):
 
 
 def test_sdk_rollover_and_history_overlay_share_one_revisioned_view(store, cal):
-    from data_service.storage import bar_row
     start = at('2026-09-18T09:30')
     now = [start + 299]
     cache = ChartCache(store, cal, clock=lambda: now[0])
@@ -79,6 +78,51 @@ def test_sdk_rollover_and_history_overlay_share_one_revisioned_view(store, cal):
     late = cache.chart('PAYS.US', '5m', now[0], official['revision'])
     assert late['revision'] == official['revision'] and 'bars' not in late
     assert cache.closed('PAYS.US', '5m')[1][0]['volume'] == 500
+
+
+def test_clock_hour_displays_open_updates_and_uses_corrected_halves(store, cal):
+    symbol = 'PAYS.US'
+    opened = at('2026-09-18T09:30')
+    hour = at('2026-09-18T10:00')
+    half = at('2026-09-18T10:30')
+    now = [opened + 1]
+    cache = ChartCache(store, cal, clock=lambda: now[0])
+    first = bar_row(Bar(symbol, '30m', opened, 11, 13, 10, 12, 30, 300))
+    cache.apply_candle(symbol, '30m', first)
+    assert cache.forming(symbol, '1h', now[0]) == {**first, 'provisional': True}
+
+    now[0] = hour
+    assert [row['time'] for row in cache.closed(symbol, '1h')[1]] == [opened]
+    first_half = Bar(symbol, '30m', hour, 12, 14, 11, 13, 40, 400)
+    second_half = Bar(symbol, '30m', half, 13, 16, 12, 15, 50, 500)
+    cache.apply_candle(symbol, '30m', bar_row(first_half))
+    now[0] = half
+    assert cache.forming(symbol, '1h', now[0])['volume'] == 40
+    cache.apply_candle(symbol, '30m', bar_row(second_half))
+    assert cache.forming(symbol, '1h', now[0]) == {
+        'time': hour, 'open': 12, 'high': 16, 'low': 11, 'close': 15,
+        'volume': 90, 'turnover': 900, 'provisional': True,
+    }
+    cache.apply_candle(symbol, '30m', {**bar_row(second_half), 'volume': 55})
+    assert cache.forming(symbol, '1h', now[0])['volume'] == 95
+
+    now[0] = half + 30 * 60
+    revision, rows, *_ = cache.closed(symbol, '1h')
+    assert rows[-1]['volume'] == 95 and not cache.forming(symbol, '1h', now[0])
+    corrected = Bar(symbol, '30m', hour, 12, 14, 11, 13, 43, None)
+    store.upsert([corrected], now[0])
+    view = cache.chart(symbol, '1h', now[0], revision)
+    assert view['revision'] > revision
+    assert view['bars'][-1]['volume'] == 98 and view['bars'][-1]['turnover'] is None
+
+    # A second half alone cannot represent the hour's open, high, low or volume.
+    incomplete = ChartCache(store, cal, clock=lambda: now[0])
+    later = at('2026-09-18T11:30')
+    now[0] = later
+    incomplete.apply_candle(symbol, '30m', {**bar_row(second_half), 'time': later})
+    assert incomplete.forming(symbol, '1h', now[0]) is None
+    now[0] = later + 30 * 60
+    assert not incomplete.closed(symbol, '1h')[1]
 
 
 def test_window_can_grow_past_initial_query_count(store, cal):

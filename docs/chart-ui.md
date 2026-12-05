@@ -1,6 +1,6 @@
 # Chart UI
 
-Updated: 2026-11-24. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
+Updated: 2026-12-05. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
 
 ## Implementation principle
 
@@ -105,12 +105,15 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 
 - Use native horizontal pan/zoom and pane resizing; Daily couples its vertical scale as specified above, while Intraday retains native price scaling. Realtime updates preserve a historical viewport.
 - At a closed boundary, keep the elapsed SDK candle visible and append the next SDK candle when available; official history corrects closed values when it arrives. Refresh keeps existing data until replacement is ready. Routine tail replacement/append uses public series updates without clearing candles, rebuilding all history or resetting the viewport. Daily does not wait for a 5m refresh.
-- On page load, Intraday defaults by elapsed time since 09:30 America/New_York: before open and `[0,5)` minutes → 5m, `[5,15)` → 15m, `[15,30)` → 30m, and 30 minutes onward → 1h. Manual choices remain in effect across ticker changes; 2h is manual only. Controls: **5m, 15m, 30m, 1h, 2h**.
+- On page load, Intraday defaults by elapsed time since 09:30 America/New_York: before open and `[0,5)` minutes → 5m, `[5,15)` → 15m, `[15,30)` → 30m, and 30 minutes onward → 1h. Manual choices remain in effect across ticker changes. Controls are **5m, 15m, 30m, 1h**. The 1h control uses New York clock hours within Regular, beginning with 09:30–10:00.
 - Both `↦` buttons mean **Reset view & go to latest**, and each button resets its own chart. Unmodified **R** resets every visible chart, regardless of pointer position: Daily only in Scan, both in Monitor. Ignore repeats, text editing/IME and modified shortcuts. During F preview, R exits preview and resets; releasing F must not restore the old view. No download or date change. Period changes preserve the selected day when available.
 - Reset changes only its target chart's viewport; it does not select a candle or invoke trading-day linking. A button must leave the peer chart's zoom and position unchanged. In Monitor, the Intraday reset button sits above the ticket's transparent header area so it remains clickable without moving any controls.
 
 ## Linked trading day
 
+- Monitor Intraday marks the first available candle of each New York trading day with two upward-pointing equilateral triangles. Both are centered on the candle and share its full-opacity up/down color. Each side matches the candle body width at the current zoom and pixel ratio.
+- The price triangle's tip sits 12 CSS px below the candle's lower edge and follows that edge as the opening candle updates. The turnover triangle's tip sits 1 CSS px below the histogram baseline, within the space above the time axis.
+- The current New York date uses a hollow triangle. Earlier dates use solid triangles. Determine the date from the existing server timestamp. Each marker follows its candle on pan and zoom and is skipped if the pane cannot fit it. Public pane primitives draw the marks independently of chart scales and pointer interaction.
 - Both charts share one selected New York trading day. Clicking a candle selects that day and reveals it in the peer chart while preserving each chart's zoom.
 - Hover synchronizes time and the mouse-driven price or volume value. Convert the source pointer's pane-local y with the corresponding series' coordinateToPrice, then pass that value to the peer's main or volume series. Candle/volume data select the matching day and OHLC/Vol readout only; they never supply the crosshair's vertical value.
 - Judge the horizontal price/volume line and vertical time line independently in each chart. A missing or offscreen peer time does not hide an in-range horizontal line; an offscreen price/volume value does not hide an available, visible time line. Show each component wherever its own coordinate is within that chart's visible range, with no snap, forced pan or scale change. When only price/volume can be located, show the horizontal line and axis label without a vertical line or invented time label; keep the latest OHLC/Vol readout when there is no matching bar.
@@ -121,8 +124,8 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 ## Data boundaries
 
 - Keep mode, request_id, source and socket identity checks. Mode/date changes reset chart context; backend run_id changes force full history. Indicators are calculated only in Python; reading or selecting charts does not trigger downloads.
-- All six Monitor periods use their own SDK candles and authoritative closed-history overlay.
-- Each period has its own loaded window. Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
+- Monitor Daily, 5m, 15m and 30m use SDK candles and authoritative closed-history overlay. The backend derives 1h from the same 30m window using the [Longbridge data rules](longbridge-data.md#整点-1h).
+- Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
 - Scan uses completed local Daily bars without an active candle or Intraday data.
 
 ## Alert interaction
@@ -131,9 +134,9 @@ Alert 在 Scan/Monitor 的创建、选择、改价、删除与跨图同步只在
 
 ## Chart status
 
-- Live Monitor: show a muted Refreshing label while any previously loaded period awaits a full refresh; keep existing charts and live prices visible. Otherwise Loading until Daily + 5m complete; yellow Ready while only those are complete; blue Ready when all six official periods complete, hidden after three seconds. These labels describe history readiness and never gate realtime data. Routine closed updates do not restart the timer.
+- Live Monitor shows a muted Refreshing label while any previously loaded official period awaits a full refresh and keeps charts and live prices visible. Loading lasts until Daily + 5m complete. Ready is yellow while the other official windows are preparing, then blue for three seconds once Daily, 5m, 15m and 30m are complete. Routine closed updates do not restart the timer.
 - Exhausted history retries and connection failures use one exclamation icon with reason on hover, retaining existing charts. Finite positive OHLC range contradictions do not produce UI warnings or retries; display official values unchanged.
-- Scan uses its local Daily date/status rather than live six-period readiness. Scan's date, preparation status and refresh controls follow [List UI](ui.md#scan-日期与准备状态).
+- Scan uses its local Daily date and preparation status. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
 
 ## Trade ticket
 

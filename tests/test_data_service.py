@@ -60,8 +60,11 @@ def test_calendar_holiday_early_close_dst_hour_alignment(cal):
     assert len(cal.grid(date(2025, 11, 28), '5m')) == 42
     assert len(cal.grid(date(2026, 9, 18), '5m')) == 78
     hours = cal.grid(date(2026, 9, 18), '1h')
-    assert hours[0] == (at('2026-09-18T09:30'), at('2026-09-18T10:30'))
-    assert hours[-1] == (at('2026-09-18T15:30'), at('2026-09-18T16:00'))
+    assert len(hours) == 7
+    assert hours[0] == (at('2026-09-18T09:30'), at('2026-09-18T10:00'))
+    assert hours[1] == (at('2026-09-18T10:00'), at('2026-09-18T11:00'))
+    assert hours[-1] == (at('2026-09-18T15:00'), at('2026-09-18T16:00'))
+    assert cal.grid(date(2025, 11, 28), '1h')[-1] == (at('2025-11-28T12:00'), at('2025-11-28T13:00'))
     before = datetime.fromtimestamp(cal.session(date(2026, 3, 6))[0], ET)
     after = datetime.fromtimestamp(cal.session(date(2026, 3, 9))[0], ET)
     assert before.utcoffset() != after.utcoffset()
@@ -189,8 +192,8 @@ def test_independent_membership_shares_market_state_and_never_changes_workspace(
         service.update_tickers([])
         assert service.symbols == ['XYZ.US', 'OTHER.US']
         assert service.sync['XYZ.US', '5m'] is existing
-        service.select('OTHER.US', '2h')
-        assert set(service.view('OTHER.US', '2h')['charts']) == {'1d', '2h'}
+        service.select('OTHER.US', '1h')
+        assert set(service.view('OTHER.US', '1h')['charts']) == {'1d', '1h'}
         service.update_holdings(['XYZ.US'])
         assert 'OTHER.US' not in service.store.allowed and service.focus[0] == 'XYZ.US'
         service.update_holdings([])

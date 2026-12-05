@@ -191,7 +191,7 @@ def test_opening_does_not_reset_stream_or_loaded_windows(tmp_path, cal):
     ('2026-09-18T10:04:59', (), ()),
     ('2026-09-18T10:05:02', ('5m',), ()),
     ('2026-09-18T10:20:02', ('5m', '15m'), ('5m',)),
-    ('2026-09-18T10:30:02', ('5m', '15m', '30m', '1h'), ('5m', '15m')),
+    ('2026-09-18T10:30:02', ('5m', '15m', '30m'), ('5m', '15m')),
 ])
 def test_restart_restores_each_official_window_and_only_schedules_missing_boundaries(tmp_path, cal, restart, pending, refresh):
     initial = at('2026-09-18T10:01')
@@ -294,9 +294,11 @@ def test_scheduler_selection_priority_and_bad_symbol_isolation(tmp_path,cal):
         assert service.status('PAYS.US',now)['stage']=='full'
         assert len(service.status('BLSH.US',now)['errors'])==len(PHASES)
         service.recover()
-        service.select('BLSH.US','2h')
+        service.select('BLSH.US','1h')
         assert not service.sync['PAYS.US', '5m'].pending
         assert service.priority(('BLSH.US','5m'))<service.priority(('BLSH.US','15m'))
+        assert service.priority(('BLSH.US','30m'))<service.priority(('BLSH.US','15m'))
+        assert service.candle_priority(('BLSH.US','30m'))<service.candle_priority(('BLSH.US','15m'))
     finally: service.store.close()
 
 

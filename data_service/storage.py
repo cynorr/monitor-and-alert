@@ -87,6 +87,11 @@ class BarStore:
                 PRIMARY KEY(symbol, timeframe)
             );
         ''')
+        # Remove obsolete provider windows before they can participate in cache or batch recovery.
+        periods = ', '.join('?' for _ in PHASES)
+        with self.db:
+            self.db.execute(f'DELETE FROM bars WHERE timeframe NOT IN ({periods})', PHASES)
+            self.db.execute(f'DELETE FROM batches WHERE timeframe NOT IN ({periods})', PHASES)
         self.revisions: dict[tuple[str, str], int] = {}
 
     def check(self, symbol: str) -> None:

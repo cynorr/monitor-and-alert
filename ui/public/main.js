@@ -138,7 +138,7 @@ function apply(view) {
     daily.render(view.charts['1d']);
     daily.setQuotePrice(view.quote, appMode !== 'scan');
     if (appMode !== 'scan') {
-        intraday.render(view.charts[timeframe]);
+        intraday.render(view.charts[timeframe], view.server_time);
         intraday.setQuotePrice(view.quote, true);
         dayLink.restore();
     }

@@ -15,7 +15,7 @@ from ..paths import RuntimePaths
 from .usage import SymbolUsage
 
 SDK_PERIODS = {'1d': Period.Day, '5m': Period.Min_5, '15m': Period.Min_15,
-               '30m': Period.Min_30, '1h': Period.Min_60, '2h': Period.Min_120}
+               '30m': Period.Min_30}
 log = logging.getLogger(__name__)
 
 
