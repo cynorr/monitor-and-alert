@@ -1,11 +1,11 @@
 # UI layout and interactions
 
-Updated: 2026-11-25. This file is the UI entry point and the only current specification for shared layout, List UI and Logo / Icon. General Chart and Holdings details are maintained only in [chart-ui.md](chart-ui.md) and [schwab.md](schwab.md). Alert interactions and lifecycle are maintained only in [alert.md](alert.md). The product UI is English only. List lifecycle and classification rules are maintained in [list-design.md](list-design.md); backend behavior is maintained in [behavior.md](behavior.md), with Holdings data requirements in [schwab.md](schwab.md).
+Updated: 2026-12-07. This file is the UI entry point and the only current specification for shared layout, List UI and Logo / Icon. General Chart and Holdings details are maintained only in [chart-ui.md](chart-ui.md) and [schwab.md](schwab.md). Alert interactions and lifecycle are maintained only in [alert.md](alert.md). The product UI is English only. List lifecycle and classification rules are maintained in [list-design.md](list-design.md); backend behavior is maintained in [behavior.md](behavior.md), with Holdings data requirements in [schwab.md](schwab.md).
 
 ## Layout
 
 - Monitor has Daily, Intraday and List panels; Scan has Daily and List. Panel width rules are defined once in **List UI / 宽度与视觉** below.
-- No application header, brand, global instrument banner or footer. Chart-owned headers follow [Chart UI](chart-ui.md#headers-and-information).
+- The workspace has chart-owned headers. Browser and Dock branding follow [Logo / Icon](#品牌与平台实现). Chart headers follow [Chart UI](chart-ui.md#headers-and-information).
 - White floating cards with generous corners on a neutral background. Black header/column rules and divider handles; internal chart panes follow [Chart UI](chart-ui.md#colors-margins-and-reference-lines).
 - Search, period selector, price-session labels and resize handles use pills.
 
@@ -147,7 +147,9 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 
 ### 品牌与平台实现
 
-- 当前没有主站/应用品牌 Logo，不新增页头、页脚或品牌占位。未来主站 Logo、Android/iOS 应用图标的设计统一补充本章，正式需求确定后再制作。
+- 品牌为 Torque（扭矩）。网页标签和 Safari 网页 App 使用 `Torque` 作为名称，图标用于浏览器标签和 Dock。工作区使用图表自身的表头。
+- `ui/public/brand/torque.svg` 是透明矢量原稿，也是浏览器标签图标。`torque-transparent.png` 保留透明位图原稿。`torque-dock.png` 是 1024×1024 的纯白底 Dock 图标。蓝金主体保留原比例并水平居中，左右各留 32px，整体较垂直居中位置下移 48px。manifest 将此文件声明为 `maskable`，Safari 的触控图标声明共用此文件。
+- 从本机 HTTP 服务在 Safari 里使用「添加到程序坞」。在现有 App 的「设置 → 通用」点击图标，选择 `torque-dock.png` 可手动更新 Dock 图标。通过「显示导航控制」控制窗口工具栏。独立窗口的名称也显示在该 App 激活时的 macOS 菜单栏中。
 - 关闭图表供应商的画布 Logo；第三方 LICENSE/NOTICE 和 attribution 保留在独立静态 `/licenses.html` 页面。
 - 当前 Web 的 Tag 图案与默认外观集中在 `ui/src/tag-appearance.ts`，列表和编辑 preview 共用；样式在 `ui/public/style.css`，行操作在 `ui/src/list.ts`，持仓图标在 `ui/src/schwab-holdings.ts`，图表按钮在 `ui/public/index.html`。保存字段契约见 [development.md](development.md)。
 - SVG path、viewBox、CSS、blur 和 `title` 属于当前 Web 实现。迁移到原生端时复用图案含义、轮廓和已保存外观，按平台适配密度与触摸交互；不把 Web px、DOM 或 hover 当成原生端实现契约。

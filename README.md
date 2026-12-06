@@ -1,4 +1,4 @@
-# Market Monitor
+# Torque
 
 个人美股工作台：Scan使用Massive日线筛选，Monitor使用Longbridge双图持续看盘，整合Schwab持仓、提醒和交易。两个模式共用Focus和UI；切页不停止行情与账户后台任务。单进程Python、SQLite、同源WebSocket。
 
@@ -26,7 +26,7 @@ python3 -m venv .venv
 | Scan Mock | `.venv/bin/python -m data_service serve --mode scan --runtime runtime/scan-mock --mock-scan` | 独立合成日 K 和测试名单，MOCK 标记 |
 | Monitor 模拟器 | `./simulator/start.command --speed 30` | 临时库/名单，SIM 标记 |
 
-正式服务与 Scan Mock 在 http://127.0.0.1:8765/ 打开；模拟器在 http://127.0.0.1:18765/ 。命令同时启动后端和网页，不需另起前端。停止使用 Ctrl+C，关闭网页不停止后端。同一 runtime 只允许一个实例。
+正式服务与 Scan Mock 在 http://127.0.0.1:8765/ 打开；模拟器在 http://127.0.0.1:18765/ 。命令同时启动后端和网页，不需另起前端。停止使用 Ctrl+C，关闭网页不停止后端。同一 runtime 只允许一个实例。Safari 网页 App 的名称与图标见 [Logo / Icon](docs/ui.md#品牌与平台实现)。
 
 需要临时合成 Scan 数据时，先生成 Mock：
 

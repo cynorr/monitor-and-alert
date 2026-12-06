@@ -1,5 +1,12 @@
 # 验证记录
 
+## 2026-12-07 · Torque 名称与图标
+
+- macOS 本机服务从 `/Users/cyno/torque` 启动。健康接口返回 `running`，真实 Longbridge Quote 状态为 `CONNECTED`，并收到报价推送。
+- macOS 本机 HTTP 验证首页、manifest 和 Dock PNG 均返回 200 且 MIME 类型正确。manifest 的 `maskable` 图标与 Apple touch icon 共用 1024×1024 纯白底 RGB PNG，主体宽 960px，左右各留 32px，图案上边缘为 y=294px。本机 HTTP 返回的图片与文件一致，Safari 网页 App 更新后的 Dock 渲染未实测。
+- 本机 LaunchAgent 配置通过 `plutil -lint`，使用最小环境验证现有 Python 启动入口可解析参数。未注册登录任务或重启 macOS。
+- 主环境的 Python 命令帮助、`pip check`、pytest 命令以及模拟器的 pip 命令均可在新目录运行。TypeScript 检查和 `git diff --check` 通过。本轮未提交、修改或撤销订单。
+
 ## 2026-12-07 · 名单与历史诊断
 
 - 本机读 2026-12-04 真实名单及 Longbridge SQLite 的临时副本。Monitor 名单含 23 个 Focus 标的，读取名单时调用历史状态计算 0 次。选中 ADMA.US 的 Daily 和 1h 仍返回真实缓存及诊断，按 symbol 查询 readiness 同样保留诊断。验证未连接券商或重启正式服务。
