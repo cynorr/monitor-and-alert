@@ -181,19 +181,25 @@ def test_snapshot_failure_does_not_claim_live(cal):
     assert quotes.connection_health == 'CONNECTING'
 
 
-def test_independent_membership_shares_market_state_and_never_changes_workspace(tmp_path, cal):
+def test_independent_membership_shares_market_state_and_never_changes_workspace(tmp_path, cal, monkeypatch):
     service = MarketService([Ticker('XYZ.US', 'XYZ', 'focus')], tmp_path, calendar=cal)
     try:
         existing = service.sync['XYZ.US', '5m']
         service.update_holdings(['XYZ.US', 'OTHER.US'])
         assert service.symbols == ['XYZ.US', 'OTHER.US'] and len(service.sync) == 2 * len(PHASES)
         assert service.sync['XYZ.US', '5m'] is existing
-        assert [row['ticker'] for row in service.board()] == ['XYZ']
+        with monkeypatch.context() as patch:
+            patch.setattr(service, 'status', lambda *_: pytest.fail('List state called chart diagnostics'))
+            board = service.list_state()['board']
+        assert [row['ticker'] for row in board] == ['XYZ']
+        assert 'quote' in board[0] and 'errors' not in board[0]
         service.update_tickers([])
         assert service.symbols == ['XYZ.US', 'OTHER.US']
         assert service.sync['XYZ.US', '5m'] is existing
         service.select('OTHER.US', '1h')
-        assert set(service.view('OTHER.US', '1h')['charts']) == {'1d', '1h'}
+        view = service.view('OTHER.US', '1h')
+        assert set(view['charts']) == {'1d', '1h'}
+        assert 'errors' in view['status']
         service.update_holdings(['XYZ.US'])
         assert 'OTHER.US' not in service.store.allowed and service.focus[0] == 'XYZ.US'
         service.update_holdings([])

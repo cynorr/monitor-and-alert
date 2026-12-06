@@ -242,6 +242,11 @@ class RealtimeFeed:
                 'current_regular_session': current and self.calendar.is_open(now),
                 'error': self.subscription_errors.get(symbol) or self.errors.get(symbol)}
 
+    def quote_warnings(self):
+        if self.connection_health != 'CONNECTED':
+            return {}
+        return dict.fromkeys(self.errors.keys() | self.subscription_errors.keys(), 'Quote unavailable')
+
     async def _snapshot(self, ctx, symbols):
         rows = await self.broker.snapshot(ctx, symbols)
         for row in rows:
@@ -332,7 +337,6 @@ class RealtimeFeed:
         try:
             while True:
                 try:
-                    self.connection_health = 'CONNECTING'
                     await self.connect()
                     backoff = 2
                     last_snapshot = time.monotonic()

@@ -121,6 +121,7 @@ def test_retry_rounds_are_bounded_until_next_five_minute_boundary(tmp_path, cal)
         now[0] = int(state.due); broker.fail = False
         asyncio.run(service._execute(key))
         assert state.complete and not state.alert and not service.status(key[0],now[0])['errors']
+        assert not service.status(key[0], now[0])['warnings']
     finally: service.store.close()
 
 
@@ -293,6 +294,7 @@ def test_scheduler_selection_priority_and_bad_symbol_isolation(tmp_path,cal):
         assert broker.maximum==5
         assert service.status('PAYS.US',now)['stage']=='full'
         assert len(service.status('BLSH.US',now)['errors'])==len(PHASES)
+        assert service.status('BLSH.US', now)['warnings'] == dict.fromkeys(PHASES, 'History update failed')
         service.recover()
         service.select('BLSH.US','1h')
         assert not service.sync['PAYS.US', '5m'].pending

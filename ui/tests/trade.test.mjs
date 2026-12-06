@@ -37,7 +37,7 @@ test('a disconnected write is unknown and is never automatically resent', async 
     globalThis.window = globalThis;
     let calls = 0;
     globalThis.fetch = async () => { calls++; throw new TypeError('disconnected'); };
-    await assert.rejects(tradeRequest('orders/market-buy', 'POST', {symbol:'XYZ',qty:1}), error => error instanceof TradeError && error.unknown && error.message === 'Connection lost · result unknown');
+    await assert.rejects(tradeRequest('orders/market-buy', 'POST', {symbol:'XYZ',qty:1}), error => error instanceof TradeError && error.unknown && error.message === 'Order result unknown');
     assert.equal(calls, 1);
 });
 test('known offline writes report Not sent and do not attempt the request', async () => {
@@ -321,8 +321,19 @@ test('Accepted disappears after two seconds independently of snapshots; later er
     globalThis.fetch=async()=>{throw new TypeError('disconnected');};
     node('market-buy').onclick(); node('trade-submit').onclick(); await settle();
     t.mock.timers.tick(2000);
-    assert.equal(node('trade-message').textContent,'Connection lost · result unknown');
+    assert.equal(node('trade-message').textContent,'Order result unknown');
     assert.equal(node('trade-checked').hidden,false);
+});
+test('Schwab REST failure explains disabled Send when holdings still have a snapshot', async () => {
+    const {node,controller,state}=await ticket();
+    node('market-buy').onclick();
+    assert.equal(node('trade-submit').disabled,false);
+    const health = {...state.health, account_initialized:true, orders_initialized:true, schwab_rest:'unavailable'};
+    controller.update({...state,health});
+    assert.equal(node('trade-submit').disabled,true);
+    assert.equal(node('trade-message').textContent,'Schwab unavailable');
+    controller.update(state);
+    assert.equal(node('trade-message').hidden,true);
 });
 test('risk amount is an integer while its percentage retains precision', async () => {
     const {node}=await ticket();

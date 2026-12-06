@@ -14,7 +14,7 @@
 
 - 公司资料：[Nasdaq Screener 整表](https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true)。每次一份完整响应，使用 `symbol / name / sector / industry / marketCap`，保留整个原始行；country、ipoyear 等不参与当前功能。
 - 财报：[Nasdaq Earnings Calendar](https://www.nasdaq.com/market-activity/earnings)，接口为 `https://api.nasdaq.com/api/calendar/earnings?date=YYYY-MM-DD`。每次获取某日整个市场，不逐 ticker 查询。保留 EPS、预测 EPS、surprise、财政季度、报告时段等原始字段，本期只显示日期。
-- 两者都是 Nasdaq 网站使用的公开接口，允许 schema 变化或请求失败。全响应校验成功才提交；失败记录在独立状态中，不进入图表行情错误或 Scan 状态。
+- 两者都是 Nasdaq 网站使用的公开接口，允许 schema 变化或请求失败。全响应校验成功才提交；失败记录在独立状态中。资料缓存及财报覆盖提示按本节显示语义处理。
 - Screener 不覆盖所有证券，尤其 ETF。未覆盖直接留空，不做额外补足。Nasdaq Trader Symbol Directory 仅用于既有 ETF 筛查，不能用 Screener 的出现/缺席推断 ETF。
 - 财报未来日期可能是预估，并非公司已确认日期；界面提示和 tooltip 保留这一含义。[Nasdaq 说明](https://www.nasdaq.com/market-activity)。查询未来 120 天不保证每家公司已有下一次事件。
 
@@ -54,3 +54,5 @@ Daily 显示可空公司名和精简分类；公司名在 symbol 右侧底部对
 按纽约当前自然日计算，不使用 Scan 所选日期；最近七天内有已发布报告时优先 `Last earnings report · N days ago`，否则显示 `Next earnings report · In N days`。当天分别使用 `Last earnings report · Today` / `Earnings today`。没有下一次时仍可显示最近已发布报告；没有可用事件则隐藏。下一次日程带 `Estimated` 提示。单数使用 `1 day`。
 
 长公司名、分类和财报文字单行省略；财报优先省略说明文字，保留天数。tooltip 提供完整文本、实际日期及数据更新时间。字段缺失保持空白，不显示缺失警告，不阻碍现有图表。
+
+刷新失败且超过来源自己的刷新周期时，在仍显示的公司资料、市值或财报日期旁提供局部 [Warning](ui.md#warning)。公司资料用整表成功时间，财报用当前显示事件对应日期的成功时间。财报重试期间，已更新日期的提示解除。当天 Scan 的财报筛选范围内若有日期因刷新失败而未确认，Filters 旁显示一处财报覆盖提示；按当前财报 Tag 条件判断，读取原缓存继续分类。诊断接口保留失败细节。

@@ -13,7 +13,7 @@ from copy import deepcopy
 
 from .calendar import TradingCalendar, ET
 from .paths import RuntimePaths
-from .preferences import INITIAL_PREFERENCES, validate_preferences
+from .preferences import INITIAL_PREFERENCES, tag_role, validate_preferences
 from .scan import candidates, previous_candidates, read_snapshot, build_day, publish_day, daily_chart, connect_daily, latest_completed_date, workspace_scope, enrich_snapshot, day_start
 from .market import MarketService
 from .workspace import derive_day_view, normalize_ticker
@@ -22,7 +22,7 @@ from .additional_info import AdditionalInfo
 from .alerts import AlertEngine, price_cents
 from .alerts.engine import symbol_key
 from .alerts.sound import AlertSound
-from .list_rules import apply_rules, focus_classification
+from .list_rules import apply_rules, focus_classification, matches_filters
 from .features.events import days_to_earnings
 
 log = logging.getLogger(__name__)
@@ -338,6 +338,8 @@ class Workbench:
         massive = self.pipeline.state() if self.pipeline else None
         now = int(self.market.now()) if self.market else int(time.time())
         holding_symbols = self.schwab.symbols(now) if self.schwab else []
+        current_scan = self.mode == 'scan' and self.selected_date == self.workspace.date and not self.scan_mock
+        quote_status = self.market.quote_status() if self.market and (self.mode == 'monitor' or current_scan) else {}
         return {'board': self.focus_board() if self.mode == 'monitor' else self.scan_board(),
                 'mode': self.market.mode if self.mode == 'monitor' and self.market else self.mode, 'app_mode': self.mode,
                 'editable': self.only is None and (self.mode == 'monitor' or (self.has_snapshot() and self.selected_date == self.workspace.date)),
@@ -345,11 +347,21 @@ class Workbench:
                 'dates': sorted((p.parent.name for p in self.workspace.root.glob('*/scan.json')), reverse=True),
                 'preferences': self.preferences, 'mock': self.scan_mock if self.mode == 'scan' else False,
                 'massive': massive,
+                **quote_status,
+                'earnings_warning': current_scan and self.has_snapshot() and self.earnings_warning(),
                 'schwab': self.schwab_state() if self.mode == 'monitor' else None,
                 'trading_enabled': self.schwab is not None,
                 'intraday': self.intraday_state(),
                 'holding_symbols': holding_symbols, 'current_regular_session': self.calendar.is_open(now),
                 'scan_running': self.generating or bool(massive and massive['running'])}
+
+    def earnings_warning(self):
+        key = 'days_to_earnings'
+        rules = [{key: tag['filters'][key]} for tag in self.preferences['tags']
+                 if tag_role(tag) == 'earnings' and key in tag.get('filters', {})
+                 and any(bound in tag['filters'][key] for bound in ('min', 'max', 'values'))]
+        return bool(rules) and any(matches_filters({key: offset}, rule)
+                                   for offset in self.additional.unconfirmed_earnings_offsets() for rule in rules)
 
     def intraday_state(self):
         if self.market and self.market.intraday and (self.mode == 'monitor' or self.selected_date == self.workspace.date):

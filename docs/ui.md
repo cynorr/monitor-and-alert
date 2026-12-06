@@ -22,6 +22,12 @@ Chart layout, colors, margins, [headers and metric typography](chart-ui.md#heade
 
 Scan/Monitor 图表设置、横线操作、统一未读提醒与后台声音的唯一详细要求见 [alert.md](alert.md)。图形及其颜色只在本文件下方 [Alert 图形](#alert-图形) 维护；加入 Focus 的分类规则见 [List 入选规则](list-design.md#统一移入-focus)。当前实现为公开series primitive、图表手势与Regular内持久未读状态；所有选图/当前chart更新统一已读，收盘清理。未读跳转与保留Tag筛选的规则见[List交互](list-interactions.md#未读-alert-导航)。
 
+## Warning
+
+- 直接影响看盘或交易的故障直接显示英文原因胶囊，例如 `Longbridge disconnected`、`Daily download failed`、`Order result unknown`。胶囊用白底、统一圆角和红色外阴影，内容只写原因。全局连接与独立的 Alert 故障在 [Daily 表头](chart-ui.md#chart-status) 显示，同一断线不逐股重复。Scan、Holdings 和 Trade 在各自控件旁显示，使用对应区域的现有布局。普通操作失败继续使用操作附近的文字反馈。
+- 可局部容忍的问题使用暖黄色轮廓圆形 `!`，如单股报价不可用、选中周期的历史回补或实时 K 线故障、已过刷新周期的附加资料。名单与 Holdings 的报价图标在 Symbol 旁独立点击。正常准备、休市、无新成交、孤立历史拒收行和 OHLC 对比日志无需图标。
+- Web 悬浮满 400ms、单击、轻触或键盘聚焦可在图标旁展开原因，后三种方式立即显示。鼠标离开图标和胶囊 100ms 后收起，键盘失焦、Esc 或触屏点外侧收起。状态恢复时立即移除当前提示，点击图标不切换选股。
+
 ## Intraday State UI
 
 独立需求、ADR字段、CumVol/LocalVol Badge和In Play自动聚集只在 [intraday-state.md](intraday-state.md#展示与-in-play) 维护。复用现有section，无展示模式选择；空section整个隐藏，全表空时只显示一份空状态。Holdings列与批次见 [schwab.md](schwab.md)。
@@ -118,13 +124,13 @@ Tag 使用自定义纯线条轮廓，不含字母，不使用具象插画或外�
 | Schwab 活动订单 | 红底圆形按钮内白色 `×` | 取消指定订单；Entry/Stop 的目标规则见 Schwab 账户与交易 |
 | Trade Auto | 浅灰圆形按钮内线性 `↺` | 恢复两条参考线的自动标价；自动时灰色禁用，手动拖价后蓝色可点，无悬停说明 |
 | Daily / Intraday | `↦` | Reset view & go to latest，重置本图；R 重置全部可见图，见 [Chart 交互](chart-ui.md#mouse-zoom-and-periods) |
-| 图表 / 名单 / Holdings 错误 | 轮廓圆圈内的 `!`，暖黄色 | 提供当前错误详情，不扩展错误判断范围；Holdings 点击详情见独立 UI 规范 |
+| 局部 Warning | 轮廓圆圈内的 `!`，暖黄色 | 就地查看原因，交互见 [Warning](#warning) |
 
 - 垃圾桶保持简单线性轮廓；当前 Web 行按钮为 **24×24px**，图形 **16×16px**，默认灰色，hover 时使用浅红背景与红色线条。键盘 focus 也可显示行操作。原生端需单独适配触摸操作区域与可见性。
 - Schwab 展开明细圆点为 5px，使用 Muted 灰色。空心圆为 1px 轮廓和白色中心，实心圆使用 Muted 填充。圆点从可访问树隐藏。树线与缩进只维护在Schwab 账户与交易，不加入图标库或节点坐标计算。
 - Schwab 订单取消复用 icon-button 圆形按钮，Red 背景、White 符号，hover 加深为 Red Strong；Web 圆底14px，内部为14px SVG中的对称交叉线，使用3px SVG描边，两条对角线的中心与圆心重合；使用flex居中和单元格垂直居中，不依赖文字字形基线。不增加文字按钮或图标库。
 - Trade Auto 复用 26px icon-button 圆形按钮，16px 线性回转箭头 SVG，不引入图标库；容器保持水平/垂直居中，箭头本身向右0.5px、向上0.5px补偿原路径偏左下的视觉重心。保留英文可访问名称，不设置 title。
-- 错误感叹号复用当前Chart警告的极简圆形轮廓：Web图形16×16px、1px边框，边框#b58722、文字#a47614，圆角50%；Chart与Holdings共用一份CSS绘制声明。交互按各模块要求，状态独立，Chart刷新不得改变Holdings错误入口。
+- Warning 感叹号复用同一极简轮廓：Web 图形 16×16px、1px 边框，边框 #b58722、文字 #a47614，圆角 50%。
 - 置顶箭头位于原有行操作左侧，按钮之间留 **10px** 空隙；Web 置顶/垃圾桶按钮为 **24×24px**，图形 **16×16px**。未置顶时 hover/键盘 focus 可见，置顶后持续显示蓝色，并提供 Unpin 名称和 pressed 状态。
 - 操作使用完整的英文说明和可访问名称，不能仅靠垃圾桶或 `+` 猜测结果。Tag 定义的 Delete 当前是文字按钮，与名单行的垃圾桶操作不同。
 
@@ -227,8 +233,8 @@ Monitor 上卡包含模式按钮、ET、Search 和可折叠 Holdings，下卡在
 
 - Monitor双图在最新报价来自扩展时段时显示价格轴标签，Regular使用图表candle价格；缺少新报价保留最后值。外观及刷新规则见Chart UI，数据范围见Longbridge说明。
 - 日期下拉仅列已生成日。Refresh 补齐并打开最新可用日。自动完成保留历史选择和展示模式，手动 Refresh 按 [List 每日规则](list-design.md#每日规则) 清理人工状态并重新分类。配置变更和指定日重算由 CLI 处理。
-- 未就绪、处理中或失败时，在名单切换与日期之间显示目标日期和阶段，例如 Downloading daily / Updating splits / Building daily bars / Building features。进行中将与左图等高的 1 px 黑色分界线呈现为无底色的不定进度线，结束后恢复实线。失败详情以悬停查看。准备中可看旧日期和切换模式，Refresh 禁用重复操作。
-- 实时报价失败或连接中断复用图表现有质量图标与悬停原因，不改变 Scan 完成状态、不阻止本地日 K 展示；有效价格轴标签的外观只在 [Chart UI](chart-ui.md#colors-margins-and-reference-lines) 维护。
+- 未就绪或处理中，在名单切换与日期之间显示目标日期和阶段，例如 Downloading daily / Updating splits / Building daily bars / Building features。进行中使用无底色的不定进度线，结束后恢复实线。失败原因胶囊位于日期与 Refresh 左侧的同一行。准备中可看旧日期和切换模式，Refresh 禁用重复操作。
+- 实时报价故障按 [Warning](#warning) 展示；本地日 K 和 Scan 准备状态独立。有效价格轴标签的外观见 [Chart UI](chart-ui.md#colors-margins-and-reference-lines)。
 
 ## Data and simulator boundaries
 

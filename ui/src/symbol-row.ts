@@ -1,5 +1,6 @@
 import { attentionAppearance, type Attention } from './attention.js';
 import { adrText, adrTitle, stateAppearance, volumeBadge, type SymbolState } from './intraday-state.js';
+import { setWarning, warningButton } from './warnings.js';
 
 export type ListColumn<Field extends string = string> = { field: Field; label: string; width: string };
 
@@ -66,6 +67,7 @@ export function symbolRow<Field extends string>(ticker: string, columns: readonl
     name.textContent = ticker;
     name.setAttribute('aria-label', `Select ${ticker}`);
     cells.symbol.append(name);
+    warningButton(cells.symbol, ticker + ' quote warning');
 
     const surface = document.createElement('span');
     surface.className = 'price-surface';
@@ -74,14 +76,15 @@ export function symbolRow<Field extends string>(ticker: string, columns: readonl
     wave.className = 'price-wave';
     surface.append(wave);
     row.append(surface);
-    return { row, cells, name };
+    return { row, cells };
 }
 
-export function updateSymbolRow(row: HTMLElement, symbol: string, active: boolean, state: SymbolState | undefined, attention: Attention) {
+export function updateSymbolRow(row: HTMLElement, symbol: string, active: boolean, state: SymbolState | undefined, attention: Attention, quoteWarning?: string) {
     row.classList.toggle('active', active);
     row.querySelector('.ticker')!.setAttribute('aria-pressed', String(active));
     stateAppearance(row, state);
     attentionAppearance(row, symbol, attention);
+    setWarning(row.querySelector<HTMLButtonElement>('.warning-icon')!, quoteWarning);
     const adr = row.querySelector<HTMLElement>('[data-field="state-adr"]');
     if (adr) {
         adr.textContent = adrText(state);

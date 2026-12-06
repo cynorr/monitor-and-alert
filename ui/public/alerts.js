@@ -2,6 +2,7 @@ import { $ } from './types.js';
 import { post } from './api.js';
 import { palette } from './palette.js';
 import { horizontalLines, nearPriceLine, panePoint, priceAtPointer } from './price-lines.js';
+import { warningCapsule } from './warnings.js';
 export const alertPrice = (cents) => (cents / 100).toFixed(2);
 const previewCents = (price) => {
     const [digits, exponent = '0'] = price.toString().split('e');
@@ -219,7 +220,6 @@ export class AlertController {
                     void this.mutate({ action: 'delete', id: this.selected });
             }
         }, true);
-        $('alert-error-close').addEventListener('click', () => { this.error = ''; this.render(); });
     }
     update(value) {
         this.value = value;
@@ -230,14 +230,12 @@ export class AlertController {
         this.changed(value);
     }
     choose(id) { this.selected = id; this.redraw(); }
-    changeSymbol() { this.layers.forEach(layer => layer.cancel()); this.choose(''); }
+    changeSymbol() { this.layers.forEach(layer => layer.cancel()); this.choose(''); this.error = ''; this.render(); }
     redraw() { this.layers.forEach(layer => layer.primitive.requestUpdate()); }
     async mutate(payload) {
         try {
             const value = await post('alerts', payload);
             this.update(value);
-            if (value.error)
-                throw new Error(value.error);
             this.error = '';
             this.render();
             return true;
@@ -271,8 +269,8 @@ export class AlertController {
         }
     }
     render() {
-        const message = this.error || this.value?.error || this.value?.sound.error || '';
-        $('alert-error').hidden = !message;
-        $('alert-error-message').textContent = message;
+        warningCapsule($('alert-trigger-warning'), this.value?.error ? 'Alert trigger could not be saved' : '');
+        warningCapsule($('alert-sound-warning'), this.value?.sound.error ? 'Alert sound unavailable' : '');
+        warningCapsule($('alert-action-error'), this.error);
     }
 }

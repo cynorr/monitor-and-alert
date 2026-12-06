@@ -34,6 +34,9 @@ def dates(start, end):
     return [(start + timedelta(days=offset)).isoformat() for offset in range((end - start).days + 1)]
 
 
+EARNINGS_HORIZON_DAYS = 120
+
+
 class Store:
     def __init__(self, path):
         self.path = Path(path)
@@ -107,17 +110,40 @@ class AdditionalInfo:
                     if not event['reported'] and event['date'] >= today),
                    key=lambda event: event['date'], default=None)
 
+    def earnings_stale(self, day, today):
+        if not self.enabled or not (self.errors['earnings'] or self.errors['cache']):
+            return False
+        distance = (datetime.fromisoformat(day).date() - today).days
+        if not -7 <= distance <= EARNINGS_HORIZON_DAYS:
+            return False
+        updated = self.days.get(day)
+        return not updated or (today - local_day(updated)).days >= (1 if distance <= 45 else 7)
+
+    def unconfirmed_earnings_offsets(self):
+        if self.enabled and (self.errors['earnings'] or self.errors['cache']):
+            today = datetime.fromtimestamp(self.now(), ET).date()
+            for offset, day in enumerate(dates(today, today + timedelta(days=EARNINGS_HORIZON_DAYS))):
+                if self.earnings_stale(day, today):
+                    yield offset
+
     def info(self, symbol):
-        today = datetime.fromtimestamp(self.now(), ET).date().isoformat()
+        today = datetime.fromtimestamp(self.now(), ET).date()
         company = self.companies.get(symbol, {})
         events = self.events.get(symbol, [])
-        reported = [event for event in events if event['reported'] and event['date'] <= today]
+        reported = [event for event in events if event['reported'] and event['date'] <= today.isoformat()]
+        companies_updated = self.metadata.get('companies_updated_at')
+        companies_stale = bool(self.enabled and (self.errors['companies'] or self.errors['cache'])
+                               and companies_updated and local_day(companies_updated) < today)
         def brief(event):
-            return {key: event[key] for key in ('date', 'session', 'fiscal_period')} if event else None
+            if not event:
+                return None
+            day = event['date']
+            return {**{key: event[key] for key in ('date', 'session', 'fiscal_period')},
+                    'updated_at': self.days[day], 'stale': self.earnings_stale(day, today)}
         return {'symbol': symbol, **{key: company.get(key) for key in ('company_name', 'sector', 'industry', 'market_cap')},
                 'earnings': {'last': brief(max(reported, key=lambda event: event['date'], default=None)),
-                             'next': brief(self.next_earnings(symbol, today))},
-                'companies_updated_at': self.metadata.get('companies_updated_at'),
+                             'next': brief(self.next_earnings(symbol, today.isoformat()))},
+                'companies_updated_at': companies_updated, 'companies_stale': companies_stale,
                 'earnings_updated_at': max((self.days[event['date']] for event in events), default=None),
                 'server_time': int(self.now())}
 
@@ -129,7 +155,7 @@ class AdditionalInfo:
                    if day not in self.days]
         weekly = self.metadata.get('earnings_weekly_at')
         weekly_due = force or not weekly or (today - local_day(weekly)).days >= 7
-        far = [day for day in dates(today + timedelta(days=46), today + timedelta(days=120))
+        far = [day for day in dates(today + timedelta(days=46), today + timedelta(days=EARNINGS_HORIZON_DAYS))
                if force or day not in self.days or (today - local_day(self.days[day])).days >= 7] if weekly_due else []
         return recent + history + far, weekly_due
 
@@ -180,11 +206,11 @@ class AdditionalInfo:
                     self.events.setdefault(event['symbol'], []).append(event)
                 self.days[day] = updated
                 self.day_symbols[day] = symbols
-                self.errors['earnings'] = None
                 self.revision += 1
                 if self.on_earnings_change:
                     self.on_earnings_change()
             else:
+                self.errors['earnings'] = None
                 if earnings_dates is None and weekly_due:
                     updated = stamp(self.now())
                     await asyncio.to_thread(self.store.weekly, updated)

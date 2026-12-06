@@ -135,7 +135,7 @@ Alert 在 Scan/Monitor 的创建、选择、改价、删除与跨图同步只在
 ## Chart status
 
 - Live Monitor shows a muted Refreshing label while any previously loaded official period awaits a full refresh and keeps charts and live prices visible. Loading lasts until Daily + 5m complete. Ready is yellow while the other official windows are preparing, then blue for three seconds once Daily, 5m, 15m and 30m are complete. Routine closed updates do not restart the timer.
-- Exhausted history retries and connection failures use one exclamation icon with reason on hover, retaining existing charts. Finite positive OHLC range contradictions do not produce UI warnings or retries; display official values unchanged.
+- Show the app or Longbridge disconnection once at the top right of the Daily header, below the earnings date and reset button. Stack simultaneous Daily warnings in that space. If the fixed header cannot show every reason at once, scroll the warning area within the header. The header rule, OHLC and chart pane stay at their usual positions. Keep the disconnect reason visible through retries until recovery and retain valid charts and quotes. Exhausted history retries and live candle faults use the affected chart's [local warning](ui.md#warning). Clock-aligned 1h uses the 30m source status. Isolated rejected rows and finite positive OHLC range contradictions remain available through diagnostics.
 - Scan uses its local Daily date and preparation status. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
 
 ## Trade ticket

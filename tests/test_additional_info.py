@@ -76,6 +76,7 @@ def test_successful_date_replacement_preserves_history_and_failure_keeps_last_go
                  EARNINGS + '2026-10-10': payload(event())}
     async def fetch(url): return responses[url]
     async def run():
+        nonlocal clock
         await app.refresh(fetch, earnings_dates=['2026-10-01', '2026-10-10'])
         before = app.info('XYZ.US')
         assert before['earnings']['last']['date'] == '2026-10-01'
@@ -84,10 +85,23 @@ def test_successful_date_replacement_preserves_history_and_failure_keeps_last_go
         await app.refresh(failed, force=True, earnings_dates=['2026-10-10'])
         assert app.info('XYZ.US') == before
         assert app.state()['errors']['companies'] and app.state()['errors']['earnings']
+        clock += 86_400
+        stale = app.info('XYZ.US')
+        assert stale['companies_stale'] and stale['earnings']['next']['stale']
+        assert stale['earnings']['next']['updated_at'] == before['earnings']['next']['updated_at']
+        assert 2 in app.unconfirmed_earnings_offsets()
+        async def partial(url):
+            if url.endswith('2026-10-09'):
+                return payload()
+            assert app.info('XYZ.US')['earnings']['next']['stale']
+            raise RequestFailure('Nasdaq HTTP 503')
+        await app.refresh(partial, companies=False, earnings_dates=['2026-10-09', '2026-10-10'])
         responses[EARNINGS + '2026-10-10'] = payload()
         await app.refresh(fetch, force=True, earnings_dates=['2026-10-10'])
         assert app.info('XYZ.US')['earnings']['next'] is None
         assert app.info('XYZ.US')['earnings']['last'] == before['earnings']['last']
+        assert not app.info('XYZ.US')['companies_stale']
+        assert not list(app.unconfirmed_earnings_offsets())
         restored = AdditionalInfo(tmp_path, now=lambda: clock)
         await restored.load()
         assert restored.info('XYZ.US') == app.info('XYZ.US')

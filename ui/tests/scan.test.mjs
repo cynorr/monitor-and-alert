@@ -78,14 +78,13 @@ test('scan progress hides Ready and shows only target-date preparation or errors
     state.running = false;
     state.daily.status = 'error';
     state.daily.error = 'daily: Massive HTTP 503';
-    assert.ok(scanProgress(state).error);
+    assert.equal(scanProgress(state).warning, 'Daily download failed');
     assert.equal(scanProgress(state).running, false);
-    assert.equal(scanProgress(state).text, 'Refresh failed · 2026-10-02');
-    assert.equal(scanProgress(state).title, state.daily.error);
+    assert.equal(scanProgress(state).text, '');
+    state.daily.status = 'ready';
     state.daily.error = null;
     state.error = 'Pipeline status could not be saved';
-    assert.match(scanProgress(state).text, /Refresh failed/);
-    assert.equal(scanProgress(state).title, state.error);
+    assert.equal(scanProgress(state).warning, 'Pipeline status could not be saved');
 });
 
 test('all 36 conditions have unique fields and numeric slider stops', () => {

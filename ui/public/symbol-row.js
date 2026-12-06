@@ -1,5 +1,6 @@
 import { attentionAppearance } from './attention.js';
 import { adrText, adrTitle, stateAppearance, volumeBadge } from './intraday-state.js';
+import { setWarning, warningButton } from './warnings.js';
 export function extendedPercentText(value) {
     if (value == null)
         return '';
@@ -59,6 +60,7 @@ export function symbolRow(ticker, columns, priceEnd, semantic = false) {
     name.textContent = ticker;
     name.setAttribute('aria-label', `Select ${ticker}`);
     cells.symbol.append(name);
+    warningButton(cells.symbol, ticker + ' quote warning');
     const surface = document.createElement('span');
     surface.className = 'price-surface';
     surface.setAttribute('aria-hidden', 'true');
@@ -66,13 +68,14 @@ export function symbolRow(ticker, columns, priceEnd, semantic = false) {
     wave.className = 'price-wave';
     surface.append(wave);
     row.append(surface);
-    return { row, cells, name };
+    return { row, cells };
 }
-export function updateSymbolRow(row, symbol, active, state, attention) {
+export function updateSymbolRow(row, symbol, active, state, attention, quoteWarning) {
     row.classList.toggle('active', active);
     row.querySelector('.ticker').setAttribute('aria-pressed', String(active));
     stateAppearance(row, state);
     attentionAppearance(row, symbol, attention);
+    setWarning(row.querySelector('.warning-icon'), quoteWarning);
     const adr = row.querySelector('[data-field="state-adr"]');
     if (adr) {
         adr.textContent = adrText(state);

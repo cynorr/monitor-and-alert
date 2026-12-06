@@ -158,6 +158,7 @@ class SchwabService:
                 'history_updated_at': self.history_updated_at,
                 'account_updated_at': self.runtime.state.account_updated_at,
                 'orders_updated_at': self.runtime.state.orders_updated_at,
+                'account_refresh_failed': self.runtime.initialization_error is not None,
                 'health': self.runtime.health(),
                 'limits': {'buy_amount': str(broker.MAX_ORDER_AMOUNT_USD),
                            'loss': str(broker.MAX_LOSS_PER_TRADE_USD), 'stop_ratio': str(broker.MAX_STOP_LOSS_RATIO)}}

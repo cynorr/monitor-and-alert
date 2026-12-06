@@ -10,14 +10,19 @@ import { TradeController } from './trade.js';
 import { SchwabHoldings } from './schwab-holdings.js';
 import { AlertController } from './alerts.js';
 import { AdditionalInfoDisplay, acceptsAdditional } from './additional-info.js';
+import { setWarning, warningButton, warningCapsule } from './warnings.js';
 installPalette();
 const layout = initLayout();
 const daily = new Panel('daily', true), intraday = new Panel('intraday', false);
 const dayLink = linkTradingDay(daily, intraday);
 const additional = new AdditionalInfoDisplay();
+const dailyWarning = warningButton($('daily-warning'), 'Daily data warning');
+const intradayWarning = warningButton($('intraday-warning'), 'Intraday data warning');
+const earningsWarning = warningButton($('earnings-filter-warning'), 'Earnings coverage warning');
 let symbol = '', epoch = 0;
 const intradayTimeframes = new Map();
 let socket = null;
+let appDisconnected = false, quoteHealth = null;
 let reconnectTimer, lastMessage = 0, reconnectDelay = 1000, currentView = null;
 let readyKey = '', readySince = 0, lastStage = '';
 let selectionSource = 'watchlist', holdingKey = '';
@@ -41,11 +46,17 @@ const alerts = new AlertController([daily, intraday], () => symbol, () => appMod
     schwab.render();
 });
 function toggleAutoPause(next) { void alerts.toggleAutoPause(next); }
+function showConnection() {
+    warningCapsule($('connection-warning'), appDisconnected ? 'App disconnected' :
+        quoteHealth === 'DISCONNECTED' ? 'Longbridge disconnected' : '');
+}
 function applyList(data) {
     const nextMode = data.app_mode ?? 'monitor';
     const changed = nextMode !== appMode || (nextMode === 'scan' && data.date !== scanDate);
     appMode = nextMode;
     scanDate = data.date ?? '';
+    quoteHealth = data.quote_health ?? null;
+    showConnection();
     if (changed)
         intraday.showPriceDayMarkers(false);
     $('intraday-panel').hidden = $('chart-gap').hidden = appMode === 'scan';
@@ -61,8 +72,8 @@ function applyList(data) {
     progress.hidden = !status?.text;
     if (progress.textContent !== (status?.text ?? ''))
         progress.textContent = status?.text ?? '';
-    progress.title = status?.title ?? '';
-    progress.classList.toggle('error', !!status?.error);
+    warningCapsule($('scan-warning'), status?.warning ?? '');
+    setWarning(earningsWarning, appMode === 'scan' && data.earnings_warning ? 'Earnings data may be stale' : '');
     $('scan-divider').dataset.running = String(!!status?.running);
     scan.update(data);
     if (changed) {
@@ -74,6 +85,7 @@ function applyList(data) {
         ++epoch;
     }
     trade.update(data.schwab ?? null);
+    watchlist.quoteWarnings = schwab.quoteWarnings = appDisconnected ? {} : data.quote_warnings ?? {};
     schwab.update(data.schwab ?? null, data.current_regular_session === true, data.intraday);
     watchlist.update(data, selectionSource === 'watchlist');
     if (selectionSource === 'holdings' && !schwab.has(holdingKey)) {
@@ -98,13 +110,13 @@ function state(text, kind = '') {
     }
 }
 function showState(view) {
-    const errors = [...view.status.errors, ...(view.quote.error ? ['Quote: ' + view.quote.error] : [])];
-    if (view.quote.connection_health === 'DISCONNECTED' || socket?.readyState !== WebSocket.OPEN)
-        errors.push('Connection lost');
+    const warnings = appDisconnected ? undefined : view.status.warnings;
+    setWarning(dailyWarning, warnings?.['1d']);
+    const timeframe = view.timeframe === '1h' ? '30m' : view.timeframe;
+    setWarning(intradayWarning, warnings?.[timeframe]);
     if (appMode === 'scan') {
         $('daily-state').textContent = view.date ?? '';
         $('intraday-state').textContent = '';
-        document.querySelectorAll('.quality').forEach(node => { node.hidden = !errors.length; node.title = errors.join('\n'); });
         return;
     }
     const key = view.run_id + '/' + symbol;
@@ -113,7 +125,7 @@ function showState(view) {
         lastStage = view.status.stage;
         readySince = Date.now();
     }
-    if (errors.length)
+    if (appDisconnected || quoteHealth === 'DISCONNECTED')
         state('');
     else if (view.quote.connection_health === 'CONNECTING')
         state('Loading');
@@ -125,7 +137,6 @@ function showState(view) {
         state('Ready', 'basic');
     else
         state(Date.now() - readySince < 3000 ? 'Ready' : '', 'full');
-    document.querySelectorAll('.quality').forEach(node => { node.hidden = !errors.length; node.title = errors.join('\n'); });
 }
 function showDailyMdv(value) {
     const formatted = mdvText(value);
@@ -179,7 +190,9 @@ function select(next, source = selectionSource, key = holdingKey) {
     additional.update(null);
     document.querySelectorAll('.last-price,.adr').forEach(node => node.textContent = '—');
     showDailyMdv();
-    document.querySelectorAll('.spread,.quality').forEach(node => node.hidden = true);
+    document.querySelectorAll('.spread').forEach(node => node.hidden = true);
+    setWarning(dailyWarning);
+    setWarning(intradayWarning);
     document.querySelectorAll('[data-tf]').forEach(button => { button.classList.toggle('active', button.dataset.tf === timeframe); button.setAttribute('aria-pressed', String(button.dataset.tf === timeframe)); });
     watchlist.selected = source === 'watchlist' ? symbol : '';
     watchlist.keyboardEnabled = source === 'watchlist';
@@ -208,6 +221,7 @@ function connect() {
         try {
             const data = JSON.parse(event.data);
             if (data.type === 'list') {
+                appDisconnected = false;
                 applyList(data);
                 return;
             }
@@ -237,6 +251,13 @@ function connect() {
     current.onclose = () => {
         if (socket !== current)
             return;
+        if (!appDisconnected) {
+            appDisconnected = true;
+            showConnection();
+            watchlist.quoteWarnings = schwab.quoteWarnings = {};
+            watchlist.render();
+            schwab.render();
+        }
         if (currentView)
             showState(currentView);
         else

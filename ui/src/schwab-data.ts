@@ -16,6 +16,7 @@ type AccountField = 'liquidation_value' | 'long_market_value' | 'cash_balance' |
 export type SchwabState = {
     rows: AccountRow[]; orders: Order[]; account: (Record<AccountField, string | null> & { updated_at: string }) | null;
     account_updated_at: string | null; orders_updated_at: string | null;
+    account_refresh_failed?: boolean;
     health: { service: string; auth_status: string; schwab_rest: string; schwab_stream: string; account_initialized: boolean; orders_initialized: boolean; last_account_update: string | null; last_orders_update: string | null };
     limits: { buy_amount: string; loss: string; stop_ratio: string };
     history_updated_at: string | null;

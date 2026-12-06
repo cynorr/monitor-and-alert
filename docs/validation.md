@@ -1,5 +1,26 @@
 # 验证记录
 
+## 2026-12-07 · 名单与历史诊断
+
+- 本机读 2026-12-04 真实名单及 Longbridge SQLite 的临时副本。Monitor 名单含 23 个 Focus 标的，读取名单时调用历史状态计算 0 次。选中 ADMA.US 的 Daily 和 1h 仍返回真实缓存及诊断，按 symbol 查询 readiness 同样保留诊断。验证未连接券商或重启正式服务。
+- 41 项 Python 定向用例、76 项前端用例、TypeScript 构建与 `git diff --check` 通过。
+
+## 2026-12-07 · Warning 复核
+
+- 本机通过 TypeScript 构建、76 项前端测试和 25 项附加资料定向测试。覆盖账户有快照但 Schwab REST 不可用时的 Send 反馈、网络失败的未知订单状态，以及财报部分重试成功时未恢复日期的提示。附加资料使用现有真实缓存验证筛选，其余故障和订单用例离线执行。
+
+## 2026-12-07 · Warning 表头布局
+
+- 隔离 Chrome 核对 Scan 320/610px、Monitor 540/700px。显示一条或四条 Daily 告警时，表头分界、财报、重置按钮、指标、OHLC、绘图区与交易卡片的坐标一致；540px 下同时显示买卖价，文字完整。空间不足时只滚动表头右侧告警。
+- Holdings 展开及折叠时，告警紧接计数，标题和名单面板高度不变。Scan 失败胶囊与日期、Refresh 同行，分界位置不变。TypeScript 构建、75 项前端用例与 `git diff --check` 通过。本轮只验证布局，无券商写入。
+- Chrome 核对计数为 0 和 24 时，告警胶囊与计数均相隔 20px。展开和折叠下，标题、账户值与名单坐标一致。
+
+## 2026-12-07 · Warning 与 Python 源码启动
+
+- macOS 本机 Python 3.13.1 与隔离 Chrome。Monitor 按原参数启动后，只读检查 `/health`、`/v1/scan` 和 ADMA.US 的图表。Longbridge 为 CONNECTED，ADMA.US 为 full，Daily 1000 根、1h 538 根；列表包含行情告警字段和 Schwab 只读刷新状态。隔离目录另用当前真实 Scan 截面、Massive、Longbridge 与 Nasdaq 缓存核对图表及资料读取。
+- Chrome 核对三条并发胶囊、540px Intraday 中交易区可见时的图标命中、悬浮延迟、点击直接打开、鼠标移入胶囊保持、移出关闭及状态恢复立即移除。异常界面的图标和文案在离线 DOM 验证，未刻意中断真实行情或授权。
+- TypeScript 构建、75 项前端用例、129 项 Python 定向用例通过。本机环境移除可编辑安装后验证了服务和模拟器入口、依赖清单与 pip check。Schwab 下单、改单、撤单及结果未知只走离线协议测试，实盘操作未覆盖。
+
 ## 2026-12-06 · Intraday 成交额换日标记留白
 
 本机隔离 Chrome 使用 ADMA.US 的真实 Longbridge 缓存。检查 1h 最近交易日的成交额柱与 `∧` 之间的实际像素留白，1× 与 2× 像素密度分别为 2 和 1 CSS px。TypeScript 构建、6 项图表用例和 `git diff --check` 通过。

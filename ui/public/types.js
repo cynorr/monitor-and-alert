@@ -11,13 +11,19 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York
 export const dayKey = (time) => dayFormat.format(new Date(time * 1000));
 export const nyTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 export function scanProgress(value) {
-    const labels = { daily: 'Downloading daily', splits: 'Updating splits', bars: 'Building daily bars', features: 'Building features' };
-    const stages = Object.entries(labels);
-    const errors = [value.error, ...stages.map(([key]) => value[key].error)].filter((error) => !!error);
-    const active = stages.find(([key]) => value[key].status === 'running');
-    const progress = active?.[1] ?? (value.running ? 'Preparing scan' : errors.length ? 'Refresh failed' : !value.ready ? 'Scan not ready' : '');
+    const labels = {
+        daily: { active: 'Downloading daily', failed: 'Daily download failed' },
+        splits: { active: 'Updating splits', failed: 'Split update failed' },
+        bars: { active: 'Building daily bars', failed: 'Daily bar build failed' },
+        features: { active: 'Building features', failed: 'Feature build failed' },
+    };
+    const stages = Object.keys(labels);
+    const active = stages.find(key => value[key].status === 'running');
+    const failed = stages.find(key => value[key].status === 'error' || value[key].error);
+    const warning = failed ? labels[failed].failed : value.error ? 'Pipeline status could not be saved' : '';
+    const progress = active ? labels[active].active : value.running ? 'Preparing scan' : !value.ready && !warning ? 'Scan not ready' : '';
     const text = progress ? progress + ' · ' + value.target_date : '';
-    return { text, running: !!active || value.running, error: errors.length > 0, title: errors.join('\n') || text };
+    return { text, running: !!active || value.running, warning };
 }
 export function extendedQuote(quote) {
     const latest = quote?.latest;

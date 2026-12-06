@@ -46,6 +46,8 @@ Total Net Liq / P/L / P/L Day 仅汇总当前券商余仓；P/L Day Total 不合
 
 Holdings 与模式按钮、ET 和 Search 位于 Monitor 上卡，Focus 位于下卡。标题栏在 Search 下留出间隔，从左到右为折叠箭头、Holdings 和计数，账户净值靠右。Holdings 按内容平铺，整体折叠并记忆。展开时 Total 下方留 8 px，折叠时标题栏下方留 12 px。账户总值显示为整数。最后成功账户更新时间不足一分钟时隐藏，延迟时显示原成功时间。
 
+认证或账户及订单快照刷新失败的原因胶囊位于 Holdings 计数右侧，留 20px 间距，同一行显示，折叠时仍可见。标题行高度及折叠留白固定。沿用最近成功快照与更新时间，恢复后移除胶囊。单股 Longbridge 报价错误使用 Symbol 旁的局部图标。具体样式见 [Warning](ui.md#warning)。
+
 一个symbol一行，持仓选择与Watchlist保持独立。名单刷新、Filter或从Focus删除同ticker不抢走持仓选择；选中账户行消失时先选首条持仓，再回名单。主行及明细随报价复用节点，排序不修改后端数据或workspace。
 
 表头、主行、展开明细和 Total 共享 Grid 轨道，数据列按可见内容定宽，数值右对齐。表头下沿是 1 px 实线。Total 使用常规字重，上沿用 0.5 px 实线，颜色复用 Chart pane 的分隔线灰。余量由末位操作列吸收，铃铛和 Focus 对齐。展开长明细可提高 List 的最小宽度，同一组可见列收起后保留该宽度。行壳、间隙和默认 List 比例见 [UI 总规范](ui.md#宽度与视觉)。
@@ -144,7 +146,7 @@ releaseTime 的券商实际支持、激活时已低于 Stop 的触发方式、DA
 
 网关保留 Decimal、严格正整股数量、十进制字符串价格、拒绝未知字段的请求模型以及本机 Host/同源 Origin/JSON 校验。每个底层交易函数最多一次券商写请求；schwab.py 只组合上述已明确选择的卖出流程，同一时间接受一个工作流。取消最多等待五秒确认；未确认不发送后续订单。没有交易写重试、通用编排框架或交易账本。
 
-Accepted 独立显示约两秒后消失，不等待 Holdings/订单刷新，也不代表成交。已知离线不发请求，显示 Not sent · offline；写入超时或连接丢失按 result unknown 处理，不自动重发。unknown 提供只读 Refresh orders 及人工核对后的清除操作。中途撤单后的失败/未知保留已请求撤销的订单 ID 和必要提示，不伪装成全部成功。
+Accepted 独立显示约两秒后消失，不等待 Holdings/订单刷新，也不代表成交。已知离线不发请求，显示 Not sent · offline；写入超时或连接丢失显示 Order result unknown，禁止自动重发。失败原因在交易区用 [Warning](ui.md#warning) 胶囊显示。订单状态未知时，胶囊旁提供只读 Refresh orders 及人工核对后的清除操作。中途撤单后的失败或未知单独显示已请求撤销的订单 ID。
 
 ## 实现入口与接口
 

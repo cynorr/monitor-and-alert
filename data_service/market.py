@@ -120,9 +120,14 @@ class MarketService:
 
     def list_state(self):
         return {'board': self.board(), 'mode': self.mode, 'app_mode': 'monitor', 'trading_enabled': False,
+                **self.quote_status(),
                 'current_regular_session': self.calendar.is_open(int(self.now())),
                 'editable': self.workspace is not None and self.workspace_subset is None,
                 'workspace_error': self.workspace.error if self.workspace else None}
+
+    def quote_status(self):
+        return {'quote_health': self.quotes.connection_health if self.quotes else None,
+                'quote_warnings': self.quotes.quote_warnings() if isinstance(self.quotes, RealtimeFeed) else {}}
 
     async def list_action(self, payload):
         from .workspace import normalize_ticker
@@ -357,6 +362,7 @@ class MarketService:
             group.create_task(self.scheduler())
 
     def status(self, symbol, now):
+        warnings = {}
         if self.broker is None:
             checks = self.validate(symbol, now)
             completed = [tf for tf, check in checks.items() if check['complete']]
@@ -365,16 +371,22 @@ class MarketService:
             completed = [tf for tf in PHASES if self.window_ready(symbol, tf, now)]
             errors = [f"{tf}: {self.sync[symbol, tf].error}" for tf in PHASES if self.sync[symbol, tf].alert]
             for tf in PHASES:
+                if self.sync[symbol, tf].alert:
+                    warnings[tf] = 'History update failed'
                 batch = self.store.batch(symbol, tf)
                 if batch and batch.get('rejected'):
                     errors.extend(f"{tf} history: {row['ts']}: {row['error']}" for row in batch['rejected'])
             if self.quotes:
                 errors.extend(f'{tf} live: {error}' for (s, tf), error in self.quotes.candle_errors.items() if s == symbol)
+                if self.quotes.connection_health == 'CONNECTED':
+                    for tf in PHASES:
+                        if (symbol, tf) in self.quotes.candle_errors:
+                            warnings.setdefault(tf, 'Live candles unavailable')
         level = 'full' if len(completed) == len(PHASES) else 'basic' if all(tf in completed for tf in ('1d', '5m')) else 'loading'
         refreshing = self.broker is not None and any(
             (self.sync[symbol, tf].refresh or self.sync[symbol, tf].loading) and self.store.batch(symbol, tf)
             for tf in PHASES)
-        return {'stage': level, 'errors': errors, 'refreshing': bool(refreshing)}
+        return {'stage': level, 'errors': errors, 'refreshing': bool(refreshing), 'warnings': warnings}
 
     def quote(self, symbol, now):
         result = self.quotes.output(symbol, now) if self.quotes else {
@@ -409,11 +421,9 @@ class MarketService:
         pins = {ticker: index for index, ticker in enumerate(self.workspace.data['pinned'])} if self.workspace else {}
         result = []
         for ticker in self.tickers:
-            state = self.status(ticker.symbol, now)
             member = self.workspace.data['statuses'].get(ticker.ticker, {}) if self.workspace else {}
             result.append({**member, **asdict(ticker), 'quote': self.quote(ticker.symbol, now),
-                           **({'pinned': ticker.ticker in pins, 'pin_index': pins.get(ticker.ticker)} if self.workspace else {}),
-                           'errors': state['errors']})
+                           **({'pinned': ticker.ticker in pins, 'pin_index': pins.get(ticker.ticker)} if self.workspace else {})})
         return result
 
     async def api(self, path: str, query: dict):
