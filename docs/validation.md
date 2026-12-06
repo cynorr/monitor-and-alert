@@ -1,5 +1,43 @@
 # 验证记录
 
+## 2026-12-06 · Intraday 成交额换日标记留白
+
+本机隔离 Chrome 使用 ADMA.US 的真实 Longbridge 缓存。检查 1h 最近交易日的成交额柱与 `∧` 之间的实际像素留白，1× 与 2× 像素密度分别为 2 和 1 CSS px。TypeScript 构建、6 项图表用例和 `git diff --check` 通过。
+
+## 2026-12-06 · Intraday 按 symbol 记忆周期
+
+本机隔离 Chrome 通过正式页面和 WebSocket 读取 ADMA.US、NVDA.US 的真实 Longbridge 缓存。两股初始均为 1h，分别选择 30m、15m 后切股恢复各自周期。ADMA 从隔离 Focus 移除再加入后恢复 30m，刷新页面后两股均回到 1h。各步核对按钮、后端选择和图表渲染。
+
+TypeScript 构建、75 项前端用例和 `git diff --check` 通过。浏览器验收覆盖隔离的 Monitor 缓存会话。
+
+## 2026-12-06 · Daily F 价格预览
+
+本机隔离 Chrome 使用 ADMA.US 的 Longbridge 日 K，以及 NVDA.US、JBDI.US、BRK.A.US 的 Massive 日 K 缓存。四只股票各测试最新视口和缩放后平移的历史视口。按住和松开 F 时，柱距、横向位置、可见区间及绘图区宽度均一致，价格恢复常规比例，原先裁切的 K 线在预览时完整显示。输入框、失焦和 Reset 行为通过。
+
+TypeScript 构建、75 项前端用例与 `git diff --check` 通过。本轮浏览器验证使用只读缓存。
+
+## 2026-12-06 · 最近交易日使用蓝色
+
+本机 Chrome 用真实 ADMA.US 缓存验证。美东周五收盘后及隔离时钟推进至周日时，价格与成交额两处仍只在周五首根显示蓝色 `∧`。TypeScript 构建、6 项图表定向用例与 `git diff --check` 通过，正式 Monitor 已提供新文件。
+
+## 2026-12-06 · 按住 D 查看盘中换日标记
+
+本机 Chrome 使用隔离的真实 ADMA.US 缓存核对 5m、15m、30m、1h。按住 D 时价格区出现 `∧`，松开或触发窗口失焦后消失。Search 输入焦点忽略 D。成交额标记常显，两个 pane 的路径和颜色一致，全不透明，当天使用 EMA10 蓝色。TypeScript 构建、6 项图表定向用例与 `git diff --check` 通过。正式 Monitor 已提供新静态文件。
+
+## 2026-12-06 · Intraday 价格区换日标记
+
+本机 Chrome 用真实 ADMA.US 缓存核对 5m、15m、30m、1h。价格区 `∧` 由两条斜线绘制，当天用 EMA10 蓝色，历史用首根涨跌色，均为 75% 不透明度。隔离时钟跨美东午夜后，标记恢复当根涨跌色；成交额区保持全不透明的空心和实心三角。TypeScript 构建、6 项图表定向测试和 `git diff --check` 通过，正式服务已提供新文件。
+
+## 2026-12-05 · Intraday 首根 K 线三角
+
+本机 Chrome 使用隔离的真实 ADMA.US 行情缓存和可控的美东时钟。5m、15m、30m、1h 的双 pane 标记均对齐 `09:30` 首根。实测全不透明、等边、当日空心和历史实心。确认缩放时三角边长与原生 K 线实体同宽，原生 pane 可拖动，跨美东午夜后标记转为实心。在 2× 像素密度下逐段使用真实开盘数据更新开放 `1h`，三角跟随下影线并保持 12 CSS px 间隔。TypeScript 构建、6 项图表定向测试和 `git diff --check` 通过。正式服务已提供新静态文件。
+
+## 2026-12-05 · Monitor 整点 1h
+
+本机 macOS 使用独立行情会话和本月已经访问的 ADMA.US。美东 2026-12-04 午盘，Longbridge Quote 为 CONNECTED，四个原生 candle 周期均订阅成功。只读 WebSocket 在 12:00 开始的同一根 1h 收到 36 条开放根消息，涵盖三个成交量值。复制的真实 SQLite 缓存生成 538 根整点 1h，逐根核对 OHLC、股数、成交额；启动后缓存只保留官方窗口和对应批次。
+
+定向 Python 77 项、UI 75 项、TypeScript 构建及 `git diff --check` 通过。纽约开盘和整点/半点切换由定向离线用例覆盖，实时验收限单只股票和一个开放桶。验证未接入 Schwab 或操作订单。
+
 ## 2026-11-25 · Holdings 树线等宽
 
 本机 macOS 正式 Monitor 展开真实 Buy 和 Stop，浏览器实测两类分支的横竖线均为 1 px。Buy 为 Muted 灰实线，通往 Stop 的分支为浅灰虚线。本轮只核对展开样式。`git diff --check` 通过。

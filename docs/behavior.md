@@ -74,15 +74,15 @@ Longbridge 调度、重试、恢复与窗口状态统一见 [longbridge-data.md]
 
 ## 图表周期与指标
 
-官方六周期 closed 数据存 SQLite，各周期 SDK open candle 和指标仅在内存。Daily 与 Intraday 的数据来源、成交量口径、初始化与恢复统一见 [Longbridge 数据说明](longbridge-data.md)。
+官方 Daily、5m、15m、30m 的 closed 数据存 SQLite，SDK open candle 和指标保留在内存。Intraday 的整点 1h 从统一的 30m 序列生成。数据口径、初始化和恢复见 [Longbridge 数据说明](longbridge-data.md)。
 
-Intraday 初始周期按美东开盘经过时间选择，之后保留手工选择。所有 chart 使用统一、可人工调整的初始 bar spacing；常规可见历史长度随间距与面板宽度变化。Daily使用近期已完成收盘中位数锚点和统一线性百分比/间距比例，横纵等比缩放；远端历史、报价和价格线不扩大常规视图。Daily的Reset与按住F临时全貌只改变显示，历史Scan不跳日期，也不触发下载；Intraday保留原生缩放。背景、参数、周期控件、参考线和完整交互只在 [Chart UI / Daily setup scale](chart-ui.md#daily-setup-scale) 维护。
+Intraday 默认显示 1h，手选周期在当前页面按 symbol 保留，详见 [周期控件](chart-ui.md#mouse-zoom-and-periods)。所有 chart 使用统一、可人工调整的初始 bar spacing；常规可见历史长度随间距与面板宽度变化。Daily使用近期已完成收盘中位数锚点和统一线性百分比/间距比例，横纵等比缩放；远端历史、报价和价格线不扩大常规视图。Daily 的 Reset 与 F 价格预览只改变显示，历史Scan不跳日期，也不触发下载；Intraday保留原生缩放。背景、参数、参考线和完整交互只在 [Chart UI / Daily setup scale](chart-ui.md#daily-setup-scale) 维护。
 
 所有图表下方面板显示成交额及后端计算的五交易日成交额比较，tooltip保留原始股数；显示与缺失规则只在 [Turnover comparison](chart-ui.md#turnover-comparison) 维护。Intraday State 的量比、等级、排序和现有报警继续使用原始 volume，本轮不迁移报警。
 
 两模式共用 EMA10/20，Daily SMA50、Intraday SMA65，以及 Daily ADR20/MDV20。ADR20 是最近最多20根已收盘记录的 `(H-L)/L × 100` 均值，MDV20是同窗口turnover中位数；停牌/稀疏记录按实际根数取窗口，缺少成交额则 MDV20 缺失，不用 close×volume 补值。均线样本不足时不显示该线；上下界矛盾保留官方原值，也可能体现在派生指标中。
 
-跨 closed 边界和回补期间保留上一份完整图表；本周期 closed 与 open 就绪后一次更新。Daily 不依赖 5m 刷新，报价与账户后台持续运行。
+跨 closed 边界保留刚结束的根，新开放根到达后立即显示。回补期间保留有效图表，报价与账户后台持续运行。
 
 ## Monitor 页面状态
 

@@ -7,6 +7,8 @@ export const DAILY_ANCHOR_BARS = 5;
 export const DAILY_ANCHOR_POSITION = 2 / 3;
 // 相对锚点每变化 1%，纵向占几个 K 线间距；横纵缩放共用此比例。
 export const DAILY_PERCENT_BAR_SPACING = 1;
+// 给常规和 F 预览的价格刻度预留相同空间，避免改变绘图区宽度。
+export const DAILY_PRICE_SCALE_MIN_WIDTH = 96;
 
 // 成交量占总绘图区的比例；0.28 表示成交量 28%、主图 72%。
 export const VOLUME_PANE_RATIO = 0.28;

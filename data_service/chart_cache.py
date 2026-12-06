@@ -3,12 +3,21 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
+from itertools import groupby
 import math
 import pandas as pd
 
 from .calendar import ET
 from .indicators import series, preview, daily_summary, turnover_context, turnover_comparison, true_range, wilder_atr
 from .storage import Bar, bar_row
+
+
+def _hour_row(parts):
+    amounts = [part.get('turnover') for part in parts]
+    return {'time': parts[0]['time'], 'open': parts[0]['open'], 'close': parts[-1]['close'],
+            'high': max(part['high'] for part in parts), 'low': min(part['low'] for part in parts),
+            'volume': sum(part['volume'] for part in parts),
+            'turnover': sum(amounts) if None not in amounts else None}
 
 
 class ChartCache:
@@ -49,13 +58,18 @@ class ChartCache:
     def closed(self, symbol, tf):
         key, now = (symbol, tf), int(self.now())
         target = self.calendar.latest_closed(tf, now)
-        dependency = self.store.revisions.get(key, 0), self.live_revisions.get(key, 0), target
+        source = self.closed(symbol, '30m') if tf == '1h' else None
+        dependency = ((source[0], target) if source is not None else
+                      (self.store.revisions.get(key, 0), self.live_revisions.get(key, 0), target))
         if self.dependencies.get(key) != dependency:
-            today = datetime.fromtimestamp(now, ET).date()
-            merged = {ts: row for ts, row in self.live.get(key, {}).items()
-                      if datetime.fromtimestamp(ts, ET).date() == today and self.calendar.bar_end(ts, tf) <= now}
-            merged.update((bar.ts, bar_row(bar)) for bar in self.store.window(symbol, tf))
-            rows = [dict(merged[ts]) for ts in sorted(merged)]
+            if source is not None:
+                rows = list(self._closed_hours(source[1], now))
+            else:
+                today = datetime.fromtimestamp(now, ET).date()
+                merged = {ts: row for ts, row in self.live.get(key, {}).items()
+                          if datetime.fromtimestamp(ts, ET).date() == today and self.calendar.bar_end(ts, tf) <= now}
+                merged.update((bar.ts, bar_row(bar)) for bar in self.store.window(symbol, tf))
+                rows = [dict(merged[ts]) for ts in sorted(merged)]
             amounts = turnover_context(rows, tf)
             for row in rows:
                 row['turnover_comparison'] = turnover_comparison(row, tf, self.calendar, amounts)
@@ -70,10 +84,33 @@ class ChartCache:
             self.dependencies[key] = dependency
         return self.history[key]
 
+    def _closed_hours(self, rows, now):
+        for day, session_rows in groupby(rows, key=lambda row: datetime.fromtimestamp(row['time'], ET).date()):
+            halves = {row['time']: row for row in session_rows}
+            for start, end in self.calendar.grid(day, '1h'):
+                if end > now:
+                    break
+                parts = [halves.get(ts) for ts in range(start, end, 30 * 60)]
+                if all(parts):
+                    yield _hour_row(parts)
+
     def forming(self, symbol, tf, now):
         start = self.calendar.active_start(tf, now)
-        row = self.live.get((symbol, tf), {}).get(start)
+        row = self._forming_hour(symbol, start, now) if tf == '1h' else self.live.get((symbol, tf), {}).get(start)
         return {**row, 'provisional': True} if row is not None else None
+
+    def _forming_hour(self, symbol, start, now):
+        if start is None:
+            return None
+        half_start = self.calendar.active_start('30m', now)
+        active = self.live.get((symbol, '30m'), {}).get(half_start)
+        if half_start == start:
+            return active
+        _, halves, _, _ = self.closed(symbol, '30m')
+        if not halves or halves[-1]['time'] != start:
+            return None
+        parts = [halves[-1], active] if active is not None else [halves[-1]]
+        return _hour_row(parts)
 
     def chart(self, symbol, tf, now, known_revision=None):
         revision, rows, base, _ = self.closed(symbol, tf)

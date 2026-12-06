@@ -8,9 +8,9 @@ import exchange_calendars as xcals
 
 ET = ZoneInfo('America/New_York')
 UTC = timezone.utc
-PERIODS = {'5m': 5, '15m': 15, '30m': 30, '1h': 60, '2h': 120, '1d': 0}
-PHASES = ('1d', '5m', '15m', '30m', '1h', '2h')
-INTRADAY = ('5m', '15m', '30m', '1h', '2h')
+PERIODS = {'5m': 5, '15m': 15, '30m': 30, '1h': 60, '1d': 0}
+PHASES = ('1d', '5m', '15m', '30m')
+INTRADAY = (*PHASES[1:], '1h')
 
 
 def timestamp(value: datetime) -> int:
@@ -60,7 +60,11 @@ class TradingCalendar:
             midnight = int(datetime.combine(day, datetime.min.time(), ET).timestamp())
             return ((midnight, closed),)
         step = PERIODS[timeframe] * 60
-        return tuple((start, min(start + step, closed)) for start in range(opened, closed, step))
+        first_boundary = opened + step
+        if timeframe == '1h':
+            first_boundary -= datetime.fromtimestamp(opened, ET).minute * 60
+        boundaries = (opened, *range(first_boundary, closed, step), closed)
+        return tuple(zip(boundaries, boundaries[1:]))
 
     def bar_end(self, ts: int, timeframe: str) -> int:
         day = datetime.fromtimestamp(ts, ET).date()

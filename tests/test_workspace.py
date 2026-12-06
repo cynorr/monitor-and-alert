@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from aiohttp import ClientSession, web
 
+from data_service.calendar import PHASES
 from data_service.longbridge.client import LongbridgeClient, RateLimiter
 from data_service.http_api import create_app
 from data_service.longbridge.realtime import RealtimeFeed
@@ -174,7 +175,7 @@ def test_dynamic_universe_retains_existing_state_cancels_removed_and_supports_em
                 ws.hide_ticker(t.ticker)
             assert service.focus[0] == '' and service.board() == [] and service.sync == {}
             ws.add_ticker('AMD', 'wait')
-            assert service.focus[0] == 'AMD.US' and len(service.sync) == 6
+            assert service.focus[0] == 'AMD.US' and len(service.sync) == len(PHASES)
             assert all(s.pending and s.refresh for s in service.sync.values())
         finally:
             service.store.close()

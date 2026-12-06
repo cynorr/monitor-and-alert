@@ -1,6 +1,6 @@
 # Chart UI
 
-Updated: 2026-11-24. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
+Updated: 2026-12-06. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
 
 ## Implementation principle
 
@@ -12,7 +12,7 @@ Updated: 2026-11-24. This is the only current specification for general chart ap
 
 - Monitor has Daily and Intraday charts; Scan has Daily only. Use local Lightweight Charts 5.2.0, with a main candlestick pane above a smaller turnover pane. The native pane divider remains draggable.
 - Daily owns the enlarged symbol; Intraday owns the equally styled headline price and ET clock. Both charts show OHLC. Chart cards follow the shared layout in [ui.md](ui.md#layout).
-- Default candle spacing is identical across Scan Daily, Monitor Daily and all Intraday periods. Outside the temporary Daily overview, visible history depends on spacing and panel width; neither mode enforces a separate fixed month range.
+- Default candle spacing is identical across Scan Daily, Monitor Daily and all Intraday periods. Visible history depends on spacing and panel width.
 - Keep spacing across ticker changes, mode changes and panel resizing. Short histories stay aligned right with blank space on the left. Resizing changes the number of visible candles, not candle width. Daily uses the coupled scale and reset below; Intraday retains its independent native zoom.
 - Manual defaults are centralized in [ui/src/chart-settings.ts](../ui/src/chart-settings.ts). Change them there, run `npm run build --prefix ui`, then refresh the page. Do not add a settings screen or saved per-symbol defaults.
 
@@ -22,6 +22,7 @@ Updated: 2026-11-24. This is the only current specification for general chart ap
 | `DAILY_ANCHOR_BARS` | 5 | Completed Daily closes used for the median anchor |
 | `DAILY_ANCHOR_POSITION` | 2/3 | Anchor position measured upward from the bottom of the main price pane |
 | `DAILY_PERCENT_BAR_SPACING` | 1 | One percentage point relative to the anchor occupies one candle-center spacing |
+| `DAILY_PRICE_SCALE_MIN_WIDTH` | 96px | Shared space for Daily price labels in the normal view and the F preview |
 | `VOLUME_PANE_RATIO` | 0.28 | Volume occupies 28% of the chart area by default (main 0.72 / volume 0.28); increasing it makes the volume pane taller and moves the divider upward |
 
 The default volume divider is moderately higher than before; it remains adjustable with the native pane drag handle.
@@ -30,7 +31,7 @@ The default volume divider is moderately higher than before; it remains adjustab
 
 ### Background and purpose
 
-Swing scanning prioritizes clear recent setups, especially the latest six months, and fast visual comparison across symbols. Fitting every visible high and low to the pane makes an old high or one extreme wick dominate the scale: JBDI's 2026-10-13 spike and the older highs in YMAT/BNC illustrate the problem. It can also make BKYI's roughly 20% ADR and DXC's roughly 5% ADR appear similarly sized. The default Daily view therefore gives recent setups a stable location and a shared percentage-to-candle-spacing ratio. Full historical visibility has lower priority and is available on demand.
+Swing scanning prioritizes clear recent setups, especially the latest six months, and fast visual comparison across symbols. Fitting every visible high and low to the pane makes an old high or one extreme wick dominate the scale: JBDI's 2026-10-13 spike and the older highs in YMAT/BNC illustrate the problem. It can also make BKYI's roughly 20% ADR and DXC's roughly 5% ADR appear similarly sized. The default Daily view therefore gives recent setups a stable location and a shared percentage-to-candle-spacing ratio. The full price range of visible candles is available on demand.
 
 ### Anchor and linear scale
 
@@ -45,24 +46,23 @@ Swing scanning prioritizes clear recent setups, especially the latest six months
 
 - Retain native horizontal zoom and horizontal panning. A change in candle spacing changes vertical percentage distances by the same factor, preserving shape and angle. Disable independent Daily price-axis stretching, vertical panning and native axis double-click resets. Increasing pane height or window width changes coverage, not the percentage-to-spacing ratio.
 - Keep the current Daily spacing across symbols and modes. No saved per-symbol zoom or new settings UI.
-- Daily `↦` is **Reset view & go to latest**: leave overview, restore default spacing and the matching vertical ratio, restore the anchor position, and immediately return to the newest available bar with one-bar right offset. Historical Scan stays on the selected date. This action does not fetch or refresh data. Intraday `↦` restores default spacing and native price autoscale, then returns to latest; ordinary Intraday zoom, price-axis scaling, panning and margins remain unchanged.
+- Daily `↦` is **Reset view & go to latest**: end any F preview, restore default spacing and the matching vertical ratio, restore the anchor position, and immediately return to the newest available bar with one-bar right offset. Historical Scan stays on the selected date. This action does not fetch or refresh data. Intraday `↦` restores default spacing and native price autoscale, then returns to latest; ordinary Intraday zoom, price-axis scaling, panning and margins remain unchanged.
 
-### Hold F for one-year overview
+### Hold F to fit visible prices
 
-- Hold unmodified **F** outside text editing/IME to temporarily fit the latest calendar year through the current chart endpoint; short histories use available data. The anchor is not recomputed from the overview. Release F to restore the exact prior logical viewport and spacing, with current data retained.
-- The overview is read-only: no chart zoom/pan, Alert creation/editing or Trade-line dragging. Hover/OHLC inspection remains available. Do not enter during an active pointer drag. Reset, symbol/mode/date changes, window blur or page hiding end the preview; releasing F afterward must not restore an old context. Repeated keydown does not resnapshot the view.
-- Full view uses native autoscale with the standard 7% top / 5% bottom margins. Its scale is only for inspecting history, not cross-symbol shape comparison.
+- Hold unmodified **F** outside text editing/IME to fit the current visible candles vertically using native price autoscale with 7% top and 5% bottom margins. Keep the current candle spacing and horizontal scroll position. Release F to resume the normal Daily anchor and scale.
+- The preview is read-only. Hover and OHLC inspection remain available. Reset, symbol/mode/date changes, window blur or page hiding end the preview. An active pointer drag and repeated keydown events are ignored.
 
 ### Edge clipping cues
 
-- In the normal Daily view, draw a 2 CSS-pixel neutral `palette.tagNeutral` strip on the top/bottom edge at each clipped candle's X position. Use one candle spacing for its width, so adjacent strips merge without stacking. A fully offscreen candle still keeps its time slot. Hide cues during overview.
+- In the normal Daily view, draw a 2 CSS-pixel neutral `palette.tagNeutral` strip on the top/bottom edge at each clipped candle's X position. Use one candle spacing for its width, so adjacent strips merge without stacking. A fully offscreen candle still keeps its time slot. Hide cues while F is held.
 - Cues indicate offscreen prices only, not validated resistance or supply. Keep official OHLC unchanged and available to hover. Draw with a public series primitive and public time/price coordinates; do not alter candle rendering or vendor internals.
 
 ## Colors, margins and reference lines
 
 - No horizontal or vertical grid. Teal up candles/volume **#26a69a**, red down candles/volume **#ef5350**.
 - EMA10 blue **#2962ff**, EMA20 yellow **#e4b400**, Daily SMA50 / Intraday SMA65 red **#e53935**. Indicator calculations remain in Python.
-- Black chart boundaries and a gray main/volume divider. Hide price-scale vertical borders. Intraday and Daily overview use 7% top / 5% bottom margins; normal Daily uses the exact anchor and scale above without extra scale margins.
+- Black chart boundaries and a gray main/volume divider. Hide price-scale vertical borders. Intraday and the Daily F preview use 7% top / 5% bottom margins; normal Daily uses the exact anchor and scale above without extra scale margins.
 - `rightOffset=1` and `rightBarStaysOnScroll=true`: keep about one blank bar between the latest candle and the right price axis.
 - Hide the persistent last-price horizontal line on candles, moving averages and volume. The reference lines are the freely moving dashed horizontal/vertical crosshair and its native axis labels; do not add a fixed price reference line.
 - All dashed chart lines use the same thin segment pattern: **1px width, 6px segment / 6px gap**, with flat ends. Use built-in `LineStyle.LargeDashed` for horizontal/vertical crosshairs and the matching pattern for Alert primitives. Apply this to Scan, Monitor, all periods, main and volume panes; do not use dots or short dotted-looking dashes.
@@ -105,12 +105,15 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 
 - Use native horizontal pan/zoom and pane resizing; Daily couples its vertical scale as specified above, while Intraday retains native price scaling. Realtime updates preserve a historical viewport.
 - At a closed boundary, keep the elapsed SDK candle visible and append the next SDK candle when available; official history corrects closed values when it arrives. Refresh keeps existing data until replacement is ready. Routine tail replacement/append uses public series updates without clearing candles, rebuilding all history or resetting the viewport. Daily does not wait for a 5m refresh.
-- On page load, Intraday defaults by elapsed time since 09:30 America/New_York: before open and `[0,5)` minutes → 5m, `[5,15)` → 15m, `[15,30)` → 30m, and 30 minutes onward → 1h. Manual choices remain in effect across ticker changes; 2h is manual only. Controls: **5m, 15m, 30m, 1h, 2h**.
+- Intraday defaults to **1h** for each symbol. A manual choice of **5m, 15m, 30m, or 1h** is remembered per symbol in the current page. It survives ticker and mode switches, trading-day changes, and removal from or return to Focus. Reloading the page returns every symbol to 1h. The 1h control uses New York clock hours within Regular, beginning with 09:30–10:00.
 - Both `↦` buttons mean **Reset view & go to latest**, and each button resets its own chart. Unmodified **R** resets every visible chart, regardless of pointer position: Daily only in Scan, both in Monitor. Ignore repeats, text editing/IME and modified shortcuts. During F preview, R exits preview and resets; releasing F must not restore the old view. No download or date change. Period changes preserve the selected day when available.
 - Reset changes only its target chart's viewport; it does not select a candle or invoke trading-day linking. A button must leave the peer chart's zoom and position unchanged. In Monitor, the Intraday reset button sits above the ticket's transparent header area so it remains clickable without moving any controls.
 
 ## Linked trading day
 
+- Monitor Intraday marks the first available candle of each New York trading day with `∧`. Both panes use the same full-opacity glyph, centered on the candle and sized to its body width at the current zoom. The most recent trading day in the loaded candles uses EMA10 blue, including after its session closes. Earlier days use the opening candle's up/down color.
+- Hold unmodified **D** (Day) to reveal the price marks. Release D, switch modes, or leave the page or window to hide them. Ignore key repeats, text editing and IME composition. The tip follows the opening candle's lower edge at a 12 CSS px gap.
+- The turnover marks are always visible where they fit. Their tips sit 3 CSS px below the turnover baseline, leaving visible space below the rendered bars. Both panes draw marks with public pane primitives and follow pan and zoom.
 - Both charts share one selected New York trading day. Clicking a candle selects that day and reveals it in the peer chart while preserving each chart's zoom.
 - Hover synchronizes time and the mouse-driven price or volume value. Convert the source pointer's pane-local y with the corresponding series' coordinateToPrice, then pass that value to the peer's main or volume series. Candle/volume data select the matching day and OHLC/Vol readout only; they never supply the crosshair's vertical value.
 - Judge the horizontal price/volume line and vertical time line independently in each chart. A missing or offscreen peer time does not hide an in-range horizontal line; an offscreen price/volume value does not hide an available, visible time line. Show each component wherever its own coordinate is within that chart's visible range, with no snap, forced pan or scale change. When only price/volume can be located, show the horizontal line and axis label without a vertical line or invented time label; keep the latest OHLC/Vol readout when there is no matching bar.
@@ -121,8 +124,8 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 ## Data boundaries
 
 - Keep mode, request_id, source and socket identity checks. Mode/date changes reset chart context; backend run_id changes force full history. Indicators are calculated only in Python; reading or selecting charts does not trigger downloads.
-- All six Monitor periods use their own SDK candles and authoritative closed-history overlay.
-- Each period has its own loaded window. Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
+- Monitor Daily, 5m, 15m and 30m use SDK candles and authoritative closed-history overlay. The backend derives 1h from the same 30m window using the [Longbridge data rules](longbridge-data.md#整点-1h).
+- Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
 - Scan uses completed local Daily bars without an active candle or Intraday data.
 
 ## Alert interaction
@@ -131,9 +134,9 @@ Alert 在 Scan/Monitor 的创建、选择、改价、删除与跨图同步只在
 
 ## Chart status
 
-- Live Monitor: show a muted Refreshing label while any previously loaded period awaits a full refresh; keep existing charts and live prices visible. Otherwise Loading until Daily + 5m complete; yellow Ready while only those are complete; blue Ready when all six official periods complete, hidden after three seconds. These labels describe history readiness and never gate realtime data. Routine closed updates do not restart the timer.
+- Live Monitor shows a muted Refreshing label while any previously loaded official period awaits a full refresh and keeps charts and live prices visible. Loading lasts until Daily + 5m complete. Ready is yellow while the other official windows are preparing, then blue for three seconds once Daily, 5m, 15m and 30m are complete. Routine closed updates do not restart the timer.
 - Exhausted history retries and connection failures use one exclamation icon with reason on hover, retaining existing charts. Finite positive OHLC range contradictions do not produce UI warnings or retries; display official values unchanged.
-- Scan uses its local Daily date/status rather than live six-period readiness. Scan's date, preparation status and refresh controls follow [List UI](ui.md#scan-日期与准备状态).
+- Scan uses its local Daily date and preparation status. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
 
 ## Trade ticket
 

@@ -17,7 +17,7 @@ globalThis.ResizeObserver = class { observe() {} };
 
 function chart() {
     const series = [], panes = [0, 1].map(() => ({
-        setStretchFactor() {}, getHeight: () => 240, getHTMLElement: () => null,
+        setStretchFactor() {}, getHeight: () => 240, getHTMLElement: () => null, attachPrimitive() {},
     }));
     const scale = {
         getVisibleRange: () => null, scrollPosition: () => 0, scrollToPosition() {},

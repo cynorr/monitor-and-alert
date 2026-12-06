@@ -3,7 +3,7 @@ from datetime import datetime
 
 from ..calendar import ET
 
-PERIODS = ('2h', '1h', '30m', '15m', '5m')
+PERIODS = ('30m', '15m', '5m')
 
 
 class VolumeHistory:

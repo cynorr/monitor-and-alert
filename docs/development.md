@@ -22,14 +22,14 @@
 | workspace.py | 最新日期选择、三名单归属/顺序与当日置顶、内存 JSON、同步直接写入、单个原生文件事件 watcher |
 | longbridge/client.py | LongbridgeClient：账号独立context、统一K线入口、static_info、原生订阅与各账号预算 |
 | longbridge/usage.py | 单份symbol/账号/最后访问时间台账；内存选号、月度归纳、后台直接保存与退出补存 |
-| calendar.py | UTC/ET、XNYS、交易日与时段、实际闭合边界、5m 到 2h 时间网格 |
+| calendar.py | UTC/ET、XNYS、交易日与时段、官方周期闭合边界与整点 1h 网格 |
 | longbridge/history.py | BarDownloader获取/转换历史并提交；HistoryValidator只读检查近期窗口；实时candle复用同一转换函数 |
 | storage.py | 共用Bar及结构校验、表结构/读取、行序列化、OHLC诊断、JSON原子保存；BarStore维护官方closed、成功批次和revision |
 | market.py | 每个 ticker/官方周期一份 SyncState，排序、执行、重试、恢复；API 组合 |
-| longbridge/realtime.py | Quote 标准化与批量订阅、六周期 candle 起点/推送、callback 代次、snapshot/watchdog与恢复 |
+| longbridge/realtime.py | Quote 标准化与批量订阅、原生 candle 起点/推送、callback 代次、snapshot/watchdog与恢复 |
 | chart_cache.py / indicators.py | SDK当天序列与官方closed统一读取、revision/指标缓存；唯一指标公式 |
 | http_api.py | aiohttp 静态页面、诊断 HTTP、List mutation、WebSocket/Origin 校验 |
-| ui/src/main.ts / types.ts | WS 选择与重连、显示状态、契约 |
+| ui/src/main.ts / types.ts | WS 选择与重连、按 symbol 保存在页面内存的 Intraday 周期、显示状态、契约 |
 | ui/src/list.ts | 统一内联搜索/新增、输入查询生命周期、置顶与拖动/快捷键移动、折叠、共用列定义和按字段更新行 |
 | ui/src/scan.ts / filters.ts / tags.ts / board.ts | 日期/三列表、统一可见结果与持仓屏蔽、Tag 条件/外观草稿、分组/列定义和Scan格式化 |
 | ui/src/tag-appearance.ts | 内置轮廓图案、旧 Tag 外观默认值与共用 SVG 渲染 |
@@ -46,7 +46,7 @@
 
 Schwab 账户字段、FIFO 历史与持仓 UI 只在 [schwab.md](schwab.md) 维护。`schwab-holdings.ts` 使用原生账户行，提供列配置、展开明细和 Total。表头、主行、明细和 Total 通过 CSS subgrid 共享列轨道。可见列和内容长度变化时，读取真实 Grid 的内在宽度并更新 List 最小宽度。账户成功时间独立于行情时间，前端格式化后端结果。
 
-图表显示与交互的唯一规范见 [chart-ui.md](chart-ui.md)。chart-settings.ts集中维护默认bar spacing、volume区比例与Daily锚点/百分比比例常量；修改后npm构建并刷新，不增加设置界面。daily-chart-view.ts只负责前端Daily坐标策略：公开autoscaleInfoProvider读取当前pane高度与bar spacing，返回统一线性价格范围，均线不参与扩大范围；保留原生autoScale以关闭纵向平移。通过公开逻辑范围事件和ResizeObserver联动缩放/分区，使用公开series primitive画裁切提示。F暂存逻辑视口和间距，用已有数据预览一年，结束时恢复视图而不回滚行情；没有新网络接口、后端指标、持久化或vendor修改。背景及完整交互只维护于[Daily setup scale](chart-ui.md#daily-setup-scale)。
+图表显示与交互的唯一规范见 [chart-ui.md](chart-ui.md)。chart-settings.ts集中维护默认bar spacing、volume区比例与Daily锚点/百分比比例常量；修改后npm构建并刷新，不增加设置界面。daily-chart-view.ts只负责前端Daily坐标策略：公开autoscaleInfoProvider读取当前pane高度与bar spacing，返回统一线性价格范围，均线不参与扩大范围；保留原生autoScale以关闭纵向平移。通过公开逻辑范围事件和ResizeObserver联动缩放/分区，使用公开series primitive画裁切提示。F 用一个状态切换原生价格 autoscale 和常规 Daily 比例，沿用当前横轴。背景及完整交互只维护于[Daily setup scale](chart-ui.md#daily-setup-scale)。
 
 chart.ts保留用户缩放与历史视口，用十字线对应bar更新OHLC和Vol，刷新不覆盖悬停值；双图联动的价格/成交量值来自鼠标所在 pane 的公开 coordinateToPrice，不取 candle close/volume。有对应时间时用 setCrosshairPosition；没有对应时间时，在相应 candles/volume series 上复用一条公开 createPriceLine 来显示水平线，恢复对应时间、离开、清空或 reset 时移除。量能计算仍只在后端。
 
@@ -129,7 +129,7 @@ preferences 保存名单、排序和最多十个 Tag 定义。活动 Tag 与草�
 
 Workbench.start_background先异步补本地成员feature并分类，再启动正式Focus行情；本地准备失败保留名单、显示错误并继续原行情与Massive准备。新截面成功发布、Tag保存及显式编辑后重评；list_state/GET不写盘、不下载，不增加定时分类。Monitor board只输出Focus，图表统一来自实时MarketService；Scan图表使用本地Massive Daily。HTTP/WS保留watchlist/holdings选择来源隔离；_list_context使用日期与Focus成员变化更新run_id并清WS revision。
 
-Workbench持有唯一workspace回调，Monitor通过update_tickers接收变更；独立模拟器继续使用MarketService.attach_workspace。update_tickers 同步更新当前白名单、调度任务及选择。删除任务取消并在退出时收尾；保留成员复用 SyncState。RealtimeFeed 用内存事件唤醒现有行情循环，按当前成员增删 Quote / Trade 与六周期 candle 订阅；移除时先清 candle，再退订底层行情；失败沿用重连/30 秒重试。LongbridgeClient 在等待额度后再次检查请求范围；unsubscribe 允许清理已移出白名单的 symbol。static_info 是搜索/添加前唯一可查询候选 ticker 的例外，验证本身不扩大行情白名单，使用主账号限流及主context。
+Workbench持有唯一workspace回调，Monitor通过update_tickers接收变更；独立模拟器使用MarketService.attach_workspace。update_tickers 同步更新当前白名单、调度任务及选择。删除任务取消并在退出时收尾；保留成员复用 SyncState。RealtimeFeed 用内存事件唤醒现有行情循环，按成员增删 Quote / Trade 与原生 candle 订阅；移除时先清 candle，再退订底层行情；失败沿用重连/30 秒重试。LongbridgeClient 在等待额度后再次检查请求范围；unsubscribe 允许清理已移出白名单的 symbol。static_info 验证使用主账号限流及主context，验证本身不扩大行情白名单。
 
 Workbench.refresh_list_quotes将最新workspace完整三名单交给MarketService.update_quote_symbols，正式Scan/Monitor共用，Mock与symbol子集保持隔离。MarketService.symbols、store.allowed、LongbridgeClient.candle_allowed和SyncState仍只包含Focus/Holdings；quote_symbols记录三名单，LongbridgeClient.allowed是两者并集。RealtimeFeed.extra_symbols排除完整行情重复成员；subscribed与quote_subscribed分别管理完整订阅及Quote-only。切模式不改变集合、不重置context或generation，名单变化才唤醒既有循环按差集批量订阅/快照；入选Focus才增加Trade/candle。单只不可用按既有方式隔离，Quote-only超时独立重试，不中断核心行情。
 
@@ -147,9 +147,9 @@ MarketService.tickers只包含workspace成员，board只输出Focus；holdings_s
 
 `downloader.fetch`请求前后只核对交易日，允许跨盘前/Regular；校验最新closed目标及每根结构后提交。`store.upsert(replace=True)`在一次SQLite事务内替换单symbol/周期旧窗口，增量按主键覆盖。bars只含官方closed；batches记录成功请求日期、时间、数量与拒绝行。数据库采用WAL/NORMAL，不裁剪行数或管理旧历史。
 
-`ChartCache.live`保存当天SDK全序列，`closed`先取其中已结束根，再由`store.window`覆盖同timestamp。依赖为store revision、SDK已结束序列revision及当前closed目标；只有最终显示序列变化才递增对外revision、重建指标和成交量参考。`forming`独立读取本周期当前SDK根，不等待历史Ready。`chart`沿用revision/bars/active/indicator_preview契约，不再缓存整份等待中的显示快照。
+`ChartCache.live`保存当天SDK全序列。原生周期的`closed`先取SDK已结束根，再由`store.window`覆盖同timestamp。依赖为store revision、SDK已结束序列revision及当前closed目标。`1h` 由同一缓存合并 `30m`，其 closed 依赖 30m revision 和当前整点闭合边界，active 使用当前小时的 30m 已结束值与开放值。只有最终closed序列变化才递增对外revision，并重建指标和成交额参考。`chart`统一返回revision/bars/active/indicator_preview。
 
-历史官方修正只改变统一数据；图表、量比、EMA和ADR按同一合并revision失效。价格Quote独立直接可用，不拿历史close替代最新价。`/v1/bars`读取统一closed序列；`/v1/readiness`检查官方历史任务，状态不拦住实时数据。
+官方历史修正让依赖该序列的图表、量比、EMA和ADR缓存失效。价格Quote独立直接可用。`/v1/bars`读取统一closed序列，`1h` 的 `current` 取自 30m；`/v1/readiness`只检查官方历史任务。
 
 UI契约仍为 `status: {stage: loading|basic|full, errors: string[], refreshing: boolean}`，由现有历史任务派生。显示规则见 [Chart status](chart-ui.md#chart-status)。
 
@@ -199,7 +199,7 @@ Monitor 上下两卡共用行壳、内容边距和 Symbol 文字起点。Grid �
 
 Workbench.refresh_alert_scope 使用 Schwab 账户投影合并 Focus 与活动 Entry 候选，将真实余仓传为 Holding。账户 ticker 去重后复用同一行情和手动 Alert 范围。状态/穿越/截至昨日ADR与排序等级由engine.py维护，ADR缓存键包含日线revision。盘中ADR直接使用Quote的Regular开高低和最新价，不等待SDK Daily；EMA仍复用Daily preview。价格状态和分钟量比独立就绪，统一接口中缺价格字段为null，volume仍可用；前端按字段显示缺失。恢复只清比较起点，保留有效显示，首份新价格状态静默；派生状态不另存业务库，不逐份Quote落盘。
 
-volume.py只读ChartCache统一closed及SDK open，按合并revision缓存多周期分钟volume索引；区间覆盖只返回标量，每个历史日期独立覆盖后再平均。配置直接读取config/intraday-state.json，启动校验阈值顺序，不增加配置监听或规则编辑器。
+volume.py只读ChartCache的原生分钟序列，按合并revision缓存volume索引。区间覆盖返回标量，每个历史日期独立覆盖后再平均。配置直接读取config/intraday-state.json，启动校验阈值顺序。
 
 GET /v1/intraday-state只读返回enabled和symbols；现有list快照增加同名intraday字段，Scan历史关闭该字段。symbol状态含role/state、ADR20、上下行倍数/等级、above_open、price/timestamp、cum_vol/local_vol和rank。量比含ratio/actual/average/samples/level，LocalVol另含window；缺值为null。rank是价格/CumVol/LocalVol三个离散整数，前端不重新计算业务阈值。
 
