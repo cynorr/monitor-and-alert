@@ -1,5 +1,9 @@
 # 验证记录
 
+## 2026-12-06 · Intraday 成交额换日标记留白
+
+本机隔离 Chrome 使用 ADMA.US 的真实 Longbridge 缓存。检查 1h 最近交易日的成交额柱与 `∧` 之间的实际像素留白，1× 与 2× 像素密度分别为 2 和 1 CSS px。TypeScript 构建、6 项图表用例和 `git diff --check` 通过。
+
 ## 2026-12-06 · Intraday 按 symbol 记忆周期
 
 本机隔离 Chrome 通过正式页面和 WebSocket 读取 ADMA.US、NVDA.US 的真实 Longbridge 缓存。两股初始均为 1h，分别选择 30m、15m 后切股恢复各自周期。ADMA 从隔离 Focus 移除再加入后恢复 30m，刷新页面后两股均回到 1h。各步核对按钮、后端选择和图表渲染。

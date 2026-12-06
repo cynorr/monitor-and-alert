@@ -162,7 +162,7 @@ export class Panel {
                     context.lineJoin = 'round';
                     const halfWidth = (side - context.lineWidth) / 2;
                     const height = Math.sqrt(3) * halfWidth;
-                    const gap = turnoverPane ? 1 : 12;
+                    const gap = turnoverPane ? 3 : 12;
                     for (const [day, [first]] of this.days) {
                         const x = scale.timeToCoordinate(first.time);
                         if (x == null || x - side / 2 < 0 || x + side / 2 > mediaSize.width)
