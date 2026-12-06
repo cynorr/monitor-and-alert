@@ -1,5 +1,11 @@
 # 验证记录
 
+## 2026-12-06 · Intraday 按 symbol 记忆周期
+
+本机隔离 Chrome 通过正式页面和 WebSocket 读取 ADMA.US、NVDA.US 的真实 Longbridge 缓存。两股初始均为 1h，分别选择 30m、15m 后切股恢复各自周期。ADMA 从隔离 Focus 移除再加入后恢复 30m，刷新页面后两股均回到 1h。各步核对按钮、后端选择和图表渲染。
+
+TypeScript 构建、75 项前端用例和 `git diff --check` 通过。浏览器验收覆盖隔离的 Monitor 缓存会话。
+
 ## 2026-12-06 · Daily F 价格预览
 
 本机隔离 Chrome 使用 ADMA.US 的 Longbridge 日 K，以及 NVDA.US、JBDI.US、BRK.A.US 的 Massive 日 K 缓存。四只股票各测试最新视口和缩放后平移的历史视口。按住和松开 F 时，柱距、横向位置、可见区间及绘图区宽度均一致，价格恢复常规比例，原先裁切的 K 线在预览时完整显示。输入框、失焦和 Reset 行为通过。

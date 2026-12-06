@@ -29,7 +29,7 @@
 | longbridge/realtime.py | Quote 标准化与批量订阅、原生 candle 起点/推送、callback 代次、snapshot/watchdog与恢复 |
 | chart_cache.py / indicators.py | SDK当天序列与官方closed统一读取、revision/指标缓存；唯一指标公式 |
 | http_api.py | aiohttp 静态页面、诊断 HTTP、List mutation、WebSocket/Origin 校验 |
-| ui/src/main.ts / types.ts | WS 选择与重连、显示状态、契约 |
+| ui/src/main.ts / types.ts | WS 选择与重连、按 symbol 保存在页面内存的 Intraday 周期、显示状态、契约 |
 | ui/src/list.ts | 统一内联搜索/新增、输入查询生命周期、置顶与拖动/快捷键移动、折叠、共用列定义和按字段更新行 |
 | ui/src/scan.ts / filters.ts / tags.ts / board.ts | 日期/三列表、统一可见结果与持仓屏蔽、Tag 条件/外观草稿、分组/列定义和Scan格式化 |
 | ui/src/tag-appearance.ts | 内置轮廓图案、旧 Tag 外观默认值与共用 SVG 渲染 |

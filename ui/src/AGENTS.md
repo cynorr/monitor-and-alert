@@ -4,7 +4,7 @@
 
 - 盘中状态另读 [Intraday State](../../docs/intraday-state.md)，`intraday-state.ts`仅负责格式化、Badge及服务端离散rank比较；In Play复用section，不改真实归属，重排保留节点/选择/焦点/滚动。Focus、Entry 与真实余仓复用同一套盘中字段格式，清仓尾部保持灰色。
 - `list.ts`：名单行、section、选择、拖拽及只读 Tag 图标。 `scan.ts`：Scan 的临时 Tag/Filter、日期与定义编辑。 `board.ts`：分组、列定义、角标及显示格式。 `tags.ts`：Tag 定义保存与草稿比较。 `tag-appearance.ts`：外观默认值、图案与共用 SVG。
-- `layout.ts` 负责图表等宽分配与唯一图表组/List 分隔条。`main.ts` 负责模式和图表选择来源、R 重置可见图、按住 D 的价格区标记和共用名单悬停开关。样式在 `../public/style.css`，静态结构在 `../public/index.html`。
+- `layout.ts` 负责图表等宽分配与唯一图表组/List 分隔条。`main.ts` 负责模式和图表选择来源、页面内按 symbol 记忆的 [Intraday 周期](../../docs/chart-ui.md#mouse-zoom-and-periods)、R 重置可见图、按住 D 的价格区标记和共用名单悬停开关。样式在 `../public/style.css`，静态结构在 `../public/index.html`。
 - `additional-info.ts`：独立信息身份校验、分类显示精简、可空格式化及纽约自然日财报文案；原始分类保留在数据契约中，数据和文案见 [Additional Info](../../docs/additional-info.md)，财报配色见 [Chart UI](../../docs/chart-ui.md#headers-and-information)，不改变bar revision或Ready。
 - 前端美元金额、MDV20 和 Dollar Vol 复用 `types.ts` 的格式化函数，精度和范围见 [UI](../../docs/ui.md#金额格式)。
 - `chart.ts`：共用图表、十字线、成交额、交易日联动和 Intraday 首根 K 线标记。标记使用公开 pane primitive，以已加载 K 线判定最近交易日，规则见 [Linked trading day](../../docs/chart-ui.md#linked-trading-day)。`daily-chart-view.ts`：Daily 坐标策略、等比缩放、F 价格预览和裁切 primitive，唯一需求见 [Daily setup scale](../../docs/chart-ui.md#daily-setup-scale)。`chart-settings.ts` 维护统一图形参数，修改后构建并刷新页面。

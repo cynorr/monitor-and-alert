@@ -1,6 +1,6 @@
 import { attentionState } from './attention.js';
 import { installPalette } from './palette.js';
-import { $, money, mdvText, nyTime, defaultTimeframe, scanProgress, selectionRequest } from './types.js';
+import { $, money, mdvText, nyTime, scanProgress, selectionRequest } from './types.js';
 import { Panel, linkTradingDay } from './chart.js';
 import { Watchlist } from './list.js';
 import { initLayout } from './layout.js';
@@ -15,26 +15,26 @@ const layout = initLayout();
 const daily = new Panel('daily', true), intraday = new Panel('intraday', false);
 const dayLink = linkTradingDay(daily, intraday);
 const additional = new AdditionalInfoDisplay();
-let symbol = '', timeframe = defaultTimeframe(), epoch = 0;
+let symbol = '', epoch = 0;
+const intradayTimeframes = new Map();
 let socket = null;
 let reconnectTimer, lastMessage = 0, reconnectDelay = 1000, currentView = null;
 let readyKey = '', readySince = 0, lastStage = '';
 let selectionSource = 'watchlist', holdingKey = '';
-const watchlist = new Watchlist(next => select(next, timeframe, 'watchlist', ''), applyList, toggleAutoPause, layout.setWatchlistWidth);
+const watchlist = new Watchlist(next => select(next, 'watchlist', ''), applyList, toggleAutoPause, layout.setWatchlistWidth);
 let appMode = 'monitor', scanDate = '', modePending = false;
 const trade = new TradeController([daily, intraday], () => appMode);
-const schwab = new SchwabHoldings((next, key) => select(next, timeframe, 'holdings', key), () => appMode === 'monitor' && selectionSource === 'holdings', id => void trade.cancel(id), width => { if (appMode === 'monitor')
+const schwab = new SchwabHoldings((next, key) => select(next, 'holdings', key), () => appMode === 'monitor' && selectionSource === 'holdings', id => void trade.cancel(id), width => { if (appMode === 'monitor')
     layout.setHoldingsWidth(width); }, toggleAutoPause);
 const scan = new ScanControls(applyList, () => { watchlist.render(); const rows = scan.visible(watchlist.tickers); if (selectionSource === 'watchlist' && !rows.some(row => row.symbol === symbol))
-    select(rows[0]?.symbol ?? '', timeframe); });
+    select(rows[0]?.symbol ?? ''); });
 watchlist.scan = scan;
 const alerts = new AlertController([daily, intraday], () => symbol, () => appMode, async (selected) => {
-    const tf = timeframe;
     if (appMode === 'scan' && scan.activeList !== 'focus')
         await scan.showList();
     applyList(await (await fetch('/v1/scan')).json());
     if (selected)
-        select(selected, tf, selectionSource, holdingKey);
+        select(selected);
 }, value => {
     watchlist.attention = schwab.attention = attentionState(value);
     watchlist.render();
@@ -79,16 +79,16 @@ function applyList(data) {
     if (selectionSource === 'holdings' && !schwab.has(holdingKey)) {
         const first = schwab.first();
         if (first)
-            select(first.symbol, timeframe, 'holdings', first.key);
+            select(first.symbol, 'holdings', first.key);
         else
-            select(scan.visible(data.board)[0]?.symbol ?? '', timeframe, 'watchlist');
+            select(scan.visible(data.board)[0]?.symbol ?? '', 'watchlist');
     }
     else if (!symbol && schwab.first()) {
         const first = schwab.first();
-        select(first.symbol, timeframe, 'holdings', first.key);
+        select(first.symbol, 'holdings', first.key);
     }
     if (changed && !symbol)
-        select('', timeframe);
+        select('');
 }
 function state(text, kind = '') {
     for (const id of ['daily', 'intraday']) {
@@ -133,7 +133,11 @@ function showDailyMdv(value) {
     $('daily-mdv-value').textContent = unit ? formatted.slice(0, -1) : formatted;
     $('daily-mdv-unit').textContent = unit;
 }
+function activeTimeframe() {
+    return intradayTimeframes.get(symbol) ?? '1h';
+}
 function apply(view) {
+    const timeframe = activeTimeframe();
     if (view.symbol !== symbol || view.timeframe !== timeframe || (view.app_mode && view.app_mode !== appMode))
         return;
     currentView = view;
@@ -157,7 +161,7 @@ function apply(view) {
     alerts.redraw();
     void alerts.read(view.symbol);
 }
-function select(next, tf, source = selectionSource, key = holdingKey) {
+function select(next, source = selectionSource, key = holdingKey) {
     void alerts.read(next);
     if (next !== symbol)
         dayLink.clear();
@@ -166,17 +170,17 @@ function select(next, tf, source = selectionSource, key = holdingKey) {
     alerts.changeSymbol();
     selectionSource = source;
     holdingKey = source === 'holdings' ? key : '';
-    timeframe = tf;
+    const timeframe = activeTimeframe();
     ++epoch;
     currentView = null;
     daily.reset(appMode + '/' + scanDate + '/' + symbol + '/1d');
-    intraday.reset(symbol + '/' + tf);
+    intraday.reset(symbol + '/' + timeframe);
     document.querySelectorAll('.symbol').forEach(node => node.textContent = symbol.replace('.US', '') || '—');
     additional.update(null);
     document.querySelectorAll('.last-price,.adr').forEach(node => node.textContent = '—');
     showDailyMdv();
     document.querySelectorAll('.spread,.quality').forEach(node => node.hidden = true);
-    document.querySelectorAll('[data-tf]').forEach(button => { button.classList.toggle('active', button.dataset.tf === tf); button.setAttribute('aria-pressed', String(button.dataset.tf === tf)); });
+    document.querySelectorAll('[data-tf]').forEach(button => { button.classList.toggle('active', button.dataset.tf === timeframe); button.setAttribute('aria-pressed', String(button.dataset.tf === timeframe)); });
     watchlist.selected = source === 'watchlist' ? symbol : '';
     watchlist.keyboardEnabled = source === 'watchlist';
     schwab.selected = source === 'holdings' ? holdingKey : '';
@@ -189,7 +193,7 @@ function select(next, tf, source = selectionSource, key = holdingKey) {
 }
 function sendSelection() {
     if (symbol && socket?.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify(selectionRequest(symbol, timeframe, epoch, appMode, selectionSource)));
+        socket.send(JSON.stringify(selectionRequest(symbol, activeTimeframe(), epoch, appMode, selectionSource)));
 }
 function connect() {
     clearTimeout(reconnectTimer);
@@ -243,8 +247,11 @@ function connect() {
     current.onerror = () => current.close();
 }
 document.querySelectorAll('[data-tf]').forEach(button => button.addEventListener('click', () => {
-    if (symbol)
-        void select(symbol, button.dataset.tf);
+    const timeframe = button.dataset.tf;
+    if (!symbol || timeframe === activeTimeframe())
+        return;
+    intradayTimeframes.set(symbol, timeframe);
+    select(symbol);
 }));
 const workspace = $('workspace');
 function restoreRowHover(event) {
@@ -329,5 +336,5 @@ document.addEventListener('visibilitychange', () => {
     else if (symbol && socket?.readyState === WebSocket.OPEN)
         sendSelection();
 });
-select('', timeframe);
+select('');
 connect();
