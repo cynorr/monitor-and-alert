@@ -1,6 +1,6 @@
 # Chart UI
 
-Updated: 2026-12-05. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
+Updated: 2026-12-06. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
 
 ## Implementation principle
 
@@ -111,9 +111,9 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 
 ## Linked trading day
 
-- Monitor Intraday marks the first available candle of each New York trading day with two upward-pointing equilateral triangles. Both are centered on the candle and share its full-opacity up/down color. Each side matches the candle body width at the current zoom and pixel ratio.
-- The price triangle's tip sits 12 CSS px below the candle's lower edge and follows that edge as the opening candle updates. The turnover triangle's tip sits 1 CSS px below the histogram baseline, within the space above the time axis.
-- The current New York date uses a hollow triangle. Earlier dates use solid triangles. Determine the date from the existing server timestamp. Each marker follows its candle on pan and zoom and is skipped if the pane cannot fit it. Public pane primitives draw the marks independently of chart scales and pointer interaction.
+- Monitor Intraday marks the first available candle of each New York trading day with `∧`. Both panes use the same full-opacity glyph, centered on the candle and sized to its body width at the current zoom. The most recent trading day in the loaded candles uses EMA10 blue, including after its session closes. Earlier days use the opening candle's up/down color.
+- Hold unmodified **D** (Day) to reveal the price marks. Release D, switch modes, or leave the page or window to hide them. Ignore key repeats, text editing and IME composition. The tip follows the opening candle's lower edge at a 12 CSS px gap.
+- The turnover marks are always visible where they fit. Their tips sit 1 CSS px below the turnover baseline in the existing space above the time axis. Both panes draw marks with public pane primitives and follow pan and zoom.
 - Both charts share one selected New York trading day. Clicking a candle selects that day and reveals it in the peer chart while preserving each chart's zoom.
 - Hover synchronizes time and the mouse-driven price or volume value. Convert the source pointer's pane-local y with the corresponding series' coordinateToPrice, then pass that value to the peer's main or volume series. Candle/volume data select the matching day and OHLC/Vol readout only; they never supply the crosshair's vertical value.
 - Judge the horizontal price/volume line and vertical time line independently in each chart. A missing or offscreen peer time does not hide an in-range horizontal line; an offscreen price/volume value does not hide an available, visible time line. Show each component wherever its own coordinate is within that chart's visible range, with no snap, forced pan or scale change. When only price/volume can be located, show the horizontal line and axis label without a vertical line or invented time label; keep the latest OHLC/Vol readout when there is no matching bar.

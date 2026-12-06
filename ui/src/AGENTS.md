@@ -4,10 +4,10 @@
 
 - 盘中状态另读 [Intraday State](../../docs/intraday-state.md)，`intraday-state.ts`仅负责格式化、Badge及服务端离散rank比较；In Play复用section，不改真实归属，重排保留节点/选择/焦点/滚动。Focus、Entry 与真实余仓复用同一套盘中字段格式，清仓尾部保持灰色。
 - `list.ts`：名单行、section、选择、拖拽及只读 Tag 图标。 `scan.ts`：Scan 的临时 Tag/Filter、日期与定义编辑。 `board.ts`：分组、列定义、角标及显示格式。 `tags.ts`：Tag 定义保存与草稿比较。 `tag-appearance.ts`：外观默认值、图案与共用 SVG。
-- `layout.ts` 负责图表等宽分配与唯一图表组/List 分隔条。`main.ts` 负责模式和图表选择来源、R 重置可见图和共用名单悬停开关。样式在 `../public/style.css`，静态结构在 `../public/index.html`。
+- `layout.ts` 负责图表等宽分配与唯一图表组/List 分隔条。`main.ts` 负责模式和图表选择来源、R 重置可见图、按住 D 的价格区标记和共用名单悬停开关。样式在 `../public/style.css`，静态结构在 `../public/index.html`。
 - `additional-info.ts`：独立信息身份校验、分类显示精简、可空格式化及纽约自然日财报文案；原始分类保留在数据契约中，数据和文案见 [Additional Info](../../docs/additional-info.md)，财报配色见 [Chart UI](../../docs/chart-ui.md#headers-and-information)，不改变bar revision或Ready。
 - 前端美元金额、MDV20 和 Dollar Vol 复用 `types.ts` 的格式化函数，精度和范围见 [UI](../../docs/ui.md#金额格式)。
-- `chart.ts`：共用图表、十字线、成交额、交易日联动和 Intraday 首根 K 线三角标记。三角使用公开 pane primitive 和既有服务端时间，规则见 [Linked trading day](../../docs/chart-ui.md#linked-trading-day)。`daily-chart-view.ts`：Daily 坐标策略、等比缩放、临时全貌和裁切 primitive，唯一需求见 [Daily setup scale](../../docs/chart-ui.md#daily-setup-scale)。`chart-settings.ts` 维护统一图形参数，修改后构建并刷新页面。
+- `chart.ts`：共用图表、十字线、成交额、交易日联动和 Intraday 首根 K 线标记。标记使用公开 pane primitive，以已加载 K 线判定最近交易日，规则见 [Linked trading day](../../docs/chart-ui.md#linked-trading-day)。`daily-chart-view.ts`：Daily 坐标策略、等比缩放、临时全貌和裁切 primitive，唯一需求见 [Daily setup scale](../../docs/chart-ui.md#daily-setup-scale)。`chart-settings.ts` 维护统一图形参数，修改后构建并刷新页面。
 - 图表调整首先遵守 [Chart 首要开发准则](../../docs/chart-ui.md#implementation-principle)，优先内置参数和公开 API，保持 vendor 源码原样。
 - 名单归属、自动标签、Hidden 期限由后端计算；财报Earnings与形态负面Tag共用分类和Filters，优先级见List设计；自动 Excluded 仅当天候选可见，成员新出现只显示 NEW 标记。Filter、格式化和拖拽显示不能扩大行情订阅，也不能改变底层增长数值或计算口径。
 - Tags 使用纯 SVG 轮廓；图形与外观只维护在 Logo / Icon，行高、列宽与图标数量只维护在 List UI。新增图案保持已有 Icon ID 的含义，列表与编辑 preview 复用 `tag-appearance.ts`。使用单行图标和可访问名称，沿用共用网格与外观保存流程；前端初始化旧 Tag 缺失的外观，下次偏好保存才持久化。外观草稿不切换到纯条件预览，不改后端分类默认逻辑。

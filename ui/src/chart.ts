@@ -24,6 +24,15 @@ function candleBodyWidth(spacing: number, pixelRatio: number) {
     if (pixels > 1 && pixels % 2 !== wick % 2) pixels--;
     return pixels / pixelRatio;
 }
+function drawDayMarker(context: CanvasRenderingContext2D, x: number, tip: number, halfWidth: number, height: number, color: string) {
+    const bottom = tip + height;
+    context.strokeStyle = color;
+    context.beginPath();
+    context.moveTo(x - halfWidth, bottom);
+    context.lineTo(x, tip);
+    context.lineTo(x + halfWidth, bottom);
+    context.stroke();
+}
 function syncSeries<T extends 'Candlestick' | 'Histogram' | 'Line'>(series: ISeriesApi<T>, rows: ReturnType<ISeriesApi<T>['data']>) {
     const previous = series.data();
     if (!previous.length && !rows.length) return false;
@@ -56,7 +65,7 @@ export class Panel {
     precision = 2;
     tradePrices: number[] = [];
     dailyView?: DailyChartView;
-    private currentDay?: string;
+    private priceDayMarkersVisible = false;
     private redrawDayMarkers?: () => void;
     private linkedPrice?: { series: ISeriesApi<'Candlestick'> | ISeriesApi<'Histogram'>; line: IPriceLine };
     private quotePrice?: { line: IPriceLine; price: number };
@@ -134,33 +143,25 @@ export class Panel {
         for (const [index, pane] of this.chart.panes().entries()) {
             const turnoverPane = index === 1;
             const renderer: IPrimitivePaneRenderer = { draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+                if (!turnoverPane && !this.priceDayMarkersVisible) return;
+                const latest = this.active ?? this.rows.at(-1);
+                if (!latest) return;
+                const latestDay = dayKey(latest.time);
                 const baseline = turnoverPane ? this.volume.priceToCoordinate(this.volume.options().base) : null;
                 const side = candleBodyWidth(scale.options().barSpacing, context.getTransform().a);
-                const halfWidth = side / 2, height = Math.sqrt(3) * halfWidth;
+                context.lineWidth = Math.min(1, side / 3);
+                context.lineCap = 'round';
+                context.lineJoin = 'round';
+                const halfWidth = (side - context.lineWidth) / 2;
+                const height = Math.sqrt(3) * halfWidth;
                 const gap = turnoverPane ? 1 : 12;
                 for (const [day, [first]] of this.days) {
                     const x = scale.timeToCoordinate(first.time as UTCTimestamp);
-                    if (x == null || x - halfWidth < 0 || x + halfWidth > mediaSize.width) continue;
+                    if (x == null || x - side / 2 < 0 || x + side / 2 > mediaSize.width) continue;
                     const anchor = turnoverPane ? baseline : this.candles.priceToCoordinate(Math.min(first.low, first.open, first.close));
-                    if (anchor == null || anchor < 0 || anchor + gap + height > mediaSize.height) continue;
-                    const tip = anchor + gap, bottom = tip + height;
-                    const color = candleColor(first);
-                    context.beginPath();
-                    context.moveTo(x, tip);
-                    context.lineTo(x + halfWidth, bottom);
-                    context.lineTo(x - halfWidth, bottom);
-                    context.closePath();
-                    if (day === this.currentDay) {
-                        context.save();
-                        context.clip();
-                        context.strokeStyle = color;
-                        context.lineWidth = Math.min(1.5, side / 3);
-                        context.stroke();
-                        context.restore();
-                    } else {
-                        context.fillStyle = color;
-                        context.fill();
-                    }
+                    if (anchor == null || anchor < 0 || anchor + gap + height + context.lineWidth > mediaSize.height) continue;
+                    const color = day === latestDay ? palette.blue : candleColor(first);
+                    drawDayMarker(context, x, anchor + gap + context.lineWidth / 2, halfWidth, height, color);
                 }
             }) };
             const views: IPanePrimitivePaneView[] = [{ renderer: () => renderer }];
@@ -169,6 +170,11 @@ export class Panel {
                 paneViews: () => views,
             });
         }
+    }
+    showPriceDayMarkers(visible: boolean) {
+        if (visible === this.priceDayMarkersVisible) return;
+        this.priceDayMarkersVisible = visible;
+        this.redrawDayMarkers?.();
     }
     resetLatest() {
         if (this.dailyView) this.dailyView.resetLatest();
@@ -223,14 +229,7 @@ export class Panel {
         else this.quotePrice = { line: this.candles.createPriceLine(options), price };
     }
     histogram(row: Row) { return row.turnover == null ? { time: row.time as UTCTimestamp } : { time: row.time as UTCTimestamp, value: row.turnover, color: candleColor(row) + '99' }; }
-    render(data: ChartData, serverTime?: number) {
-        if (!this.daily && serverTime !== undefined) {
-            const day = dayKey(serverTime);
-            if (day !== this.currentDay) {
-                this.currentDay = day;
-                this.redrawDayMarkers?.();
-            }
-        }
+    render(data: ChartData) {
         const next = data.active;
         const rebuild = data.bars !== undefined || this.active?.time !== next?.time;
         if (data.bars !== undefined) {

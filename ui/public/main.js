@@ -46,6 +46,8 @@ function applyList(data) {
     const changed = nextMode !== appMode || (nextMode === 'scan' && data.date !== scanDate);
     appMode = nextMode;
     scanDate = data.date ?? '';
+    if (changed)
+        intraday.showPriceDayMarkers(false);
     $('intraday-panel').hidden = $('chart-gap').hidden = appMode === 'scan';
     layout.setMode(appMode);
     document.querySelectorAll('[data-app-mode]').forEach(button => {
@@ -138,7 +140,7 @@ function apply(view) {
     daily.render(view.charts['1d']);
     daily.setQuotePrice(view.quote, appMode !== 'scan');
     if (appMode !== 'scan') {
-        intraday.render(view.charts[timeframe], view.server_time);
+        intraday.render(view.charts[timeframe]);
         intraday.setQuotePrice(view.quote, true);
         dayLink.restore();
     }
@@ -257,6 +259,12 @@ document.addEventListener('keydown', event => {
         return;
     if (!event.metaKey && event.defaultPrevented && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))
         workspace.classList.add('keyboard-row-nav');
+    if (!event.metaKey && event.code === 'KeyD' && appMode === 'monitor') {
+        event.preventDefault();
+        if (!event.repeat)
+            intraday.showPriceDayMarkers(true);
+        return;
+    }
     if (!event.metaKey && event.code === 'KeyM' &&
         (selectionSource === 'holdings' ? schwab.canPause(symbol) : watchlist.canPause(symbol))) {
         event.preventDefault();
@@ -286,6 +294,11 @@ document.addEventListener('keydown', event => {
         schwab.jumpUnread();
     }
 });
+document.addEventListener('keyup', event => {
+    if (event.code === 'KeyD')
+        intraday.showPriceDayMarkers(false);
+});
+window.addEventListener('blur', () => intraday.showPriceDayMarkers(false));
 document.querySelectorAll('[data-app-mode]').forEach(button => button.addEventListener('click', async () => {
     if (button.dataset.appMode === appMode || modePending)
         return;
@@ -311,7 +324,9 @@ setInterval(() => {
         showState(currentView);
 }, 1000);
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && symbol && socket?.readyState === WebSocket.OPEN)
+    if (document.hidden)
+        intraday.showPriceDayMarkers(false);
+    else if (symbol && socket?.readyState === WebSocket.OPEN)
         sendSelection();
 });
 select('', timeframe);
