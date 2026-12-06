@@ -1,5 +1,11 @@
 # 验证记录
 
+## 2026-12-06 · Daily F 价格预览
+
+本机隔离 Chrome 使用 ADMA.US 的 Longbridge 日 K，以及 NVDA.US、JBDI.US、BRK.A.US 的 Massive 日 K 缓存。四只股票各测试最新视口和缩放后平移的历史视口。按住和松开 F 时，柱距、横向位置、可见区间及绘图区宽度均一致，价格恢复常规比例，原先裁切的 K 线在预览时完整显示。输入框、失焦和 Reset 行为通过。
+
+TypeScript 构建、75 项前端用例与 `git diff --check` 通过。本轮浏览器验证使用只读缓存。
+
 ## 2026-12-06 · 最近交易日使用蓝色
 
 本机 Chrome 用真实 ADMA.US 缓存验证。美东周五收盘后及隔离时钟推进至周日时，价格与成交额两处仍只在周五首根显示蓝色 `∧`。TypeScript 构建、6 项图表定向用例与 `git diff --check` 通过，正式 Monitor 已提供新文件。

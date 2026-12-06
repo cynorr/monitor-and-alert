@@ -1,25 +1,24 @@
-import { $, dayKey } from './types.js';
+import { $ } from './types.js';
 import { palette } from './palette.js';
-import { BAR_SPACING, DAILY_ANCHOR_BARS, DAILY_ANCHOR_POSITION, DAILY_PERCENT_BAR_SPACING } from './chart-settings.js';
+import { BAR_SPACING, DAILY_ANCHOR_BARS, DAILY_ANCHOR_POSITION, DAILY_PERCENT_BAR_SPACING, DAILY_PRICE_SCALE_MIN_WIDTH } from './chart-settings.js';
 // Daily's coordinate policy and clipping marks use public chart APIs only.
 export class DailyChartView {
     panel;
     anchor;
     rows = [];
-    saved;
+    previewing = false;
     pointerHeld = false;
     requestUpdate = () => { };
-    get previewing() { return this.saved !== undefined; }
     constructor(panel) {
         this.panel = panel;
         panel.chart.applyOptions({
-            rightPriceScale: { autoScale: true, mode: 0, scaleMargins: { top: 0, bottom: 0 } },
+            rightPriceScale: { autoScale: true, mode: 0, minimumWidth: DAILY_PRICE_SCALE_MIN_WIDTH, scaleMargins: { top: 0, bottom: 0 } },
             handleScale: { axisPressedMouseMove: { price: false, time: true }, axisDoubleClickReset: { price: false, time: false } },
         });
         const autoscale = panel.candles.options().autoscaleInfoProvider;
         panel.candles.applyOptions({ autoscaleInfoProvider: (original) => {
-                const range = this.fixedRange();
-                if (this.previewing || !range)
+                const range = this.previewing ? null : this.fixedRange();
+                if (!range)
                     return autoscale ? autoscale(original) : original();
                 return { priceRange: range };
             } });
@@ -98,32 +97,22 @@ export class DailyChartView {
         this.sync();
     }
     preview() {
-        const scale = this.panel.chart.timeScale(), range = scale.getVisibleLogicalRange();
-        const latest = this.rows.at(-1);
-        if (!range || !latest || this.previewing)
+        if (this.previewing || !this.rows.length)
             return;
-        this.saved = { range, spacing: scale.options().barSpacing };
-        const cutoff = new Date(dayKey(latest.time) + 'T12:00:00Z');
-        cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
-        const first = this.rows.find(row => dayKey(row.time) >= cutoff.toISOString().slice(0, 10));
+        this.previewing = true;
         this.panel.chart.applyOptions({ handleScale: false, handleScroll: false });
         this.panel.chart.priceScale('right').applyOptions({ autoScale: true, scaleMargins: { top: .07, bottom: .05 } });
-        scale.setVisibleRange({ from: first.time, to: latest.time });
         this.requestUpdate();
     }
     restore() {
-        const saved = this.saved;
-        if (!saved)
+        if (!this.previewing)
             return;
-        this.saved = undefined;
+        this.previewing = false;
         this.panel.chart.applyOptions({
             handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { price: false, time: true }, axisDoubleClickReset: { price: false, time: false } },
             handleScroll: true,
             rightPriceScale: { autoScale: true, scaleMargins: { top: 0, bottom: 0 } },
         });
-        const scale = this.panel.chart.timeScale();
-        scale.setVisibleLogicalRange(saved.range);
-        scale.applyOptions({ barSpacing: saved.spacing });
         this.sync();
         this.requestUpdate();
     }
