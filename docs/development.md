@@ -4,6 +4,8 @@
 
 ## 文件与依赖
 
+Python 3.12+ 从仓库根目录运行。运行及测试依赖共用 `requirements.txt`，`pyproject.toml` 管理 pytest 的收集范围和异步模式。安装和执行命令见 [README](../README.md#启动)。
+
 数据源直接按实际规模组织：`longbridge/`集中SDK访问、实时订阅与历史处理，`massive/`包含获取、构建及准备流程。`additional_info/`同时收纳公司/财报服务和独立证券目录。Monitor与Workbench留在顶层做业务编排，共用Bar、持久化、图表缓存与网络基础也各保留一个明确模块。包入口不启动网络，不增加中间目录或旧路径转发层。
 
 | 文件 | 唯一职责 |
@@ -151,7 +153,7 @@ MarketService.tickers只包含workspace成员，board只输出Focus；holdings_s
 
 官方历史修正让依赖该序列的图表、量比、EMA和ADR缓存失效。价格Quote独立直接可用。`/v1/bars`读取统一closed序列，`1h` 的 `current` 取自 30m；`/v1/readiness`只检查官方历史任务。
 
-UI契约仍为 `status: {stage: loading|basic|full, errors: string[], refreshing: boolean}`，由现有历史任务派生。显示规则见 [Chart status](chart-ui.md#chart-status)。
+图表 `status` 提供 `stage`、`refreshing`、诊断用 `errors` 与按原始周期的简短 `warnings`。名单行只投影成员、展示所需报价和名单字段。列表消息携带 `quote_health` 和按 symbol 的 `quote_warnings`，最新 Scan 与 Monitor 使用同一份报价状态。K 线检查由所选图表和显式诊断接口读取。前端在 `warnings.ts` 共用胶囊与详情交互。附加资料在现有消息中提供缓存过期状态，当前 Scan 财报覆盖在列表消息中提供。Schwab 快照投影读取既有刷新失败状态，订单接口契约由 [Schwab](schwab.md#风控与写入契约) 维护。显示规则见 [Warning](ui.md#warning)。
 
 ## 实时 candle 与时段
 

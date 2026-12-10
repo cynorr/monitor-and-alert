@@ -1,4 +1,4 @@
-# 项目入口：Market Monitor
+# 项目入口：Torque
 
 先读 [README.md](README.md)；Schwab 账户与交易 的唯一入口是 [docs/schwab.md](docs/schwab.md)，后端网关参考为 [docs/schwab-backend.md](docs/schwab-backend.md)；开发遵循 [docs/development-principles.md](docs/development-principles.md)，实现维护读 [docs/development.md](docs/development.md)，产品逻辑读 [docs/behavior.md](docs/behavior.md)，Longbridge 行情规则只在 [docs/longbridge-data.md](docs/longbridge-data.md) 维护，多账号与访问台账只在 [docs/longbridge-accounts.md](docs/longbridge-accounts.md) 维护，Massive 规则读 [docs/massive-data.md](docs/massive-data.md)，List/Tag/Filter 另读 [docs/list-design.md](docs/list-design.md)，名单导航、快捷键与操作反馈只在 [docs/list-interactions.md](docs/list-interactions.md) 维护，持仓数据需求只在 [docs/schwab.md](docs/schwab.md) 维护。Manual Alert 需求只在 [docs/alert.md](docs/alert.md) 维护，模块另读 [data_service/alerts/AGENTS.md](data_service/alerts/AGENTS.md)。Intraday State 的实时状态、量比、自动提醒和 In Play 需求只在 [docs/intraday-state.md](docs/intraday-state.md) 维护，模块另读 [data_service/intraday_state/AGENTS.md](data_service/intraday_state/AGENTS.md)。财报排除见[List设计](docs/list-design.md#财报排除)；Additional Info 需求、数据源与处理只在 [docs/additional-info.md](docs/additional-info.md) 维护，模块另读 [data_service/additional_info/AGENTS.md](data_service/additional_info/AGENTS.md)。UI 总入口为 [docs/ui.md](docs/ui.md)，通用图表需求只在 [docs/chart-ui.md](docs/chart-ui.md)、持仓 UI 只在 [docs/schwab.md](docs/schwab.md)、图案与图标只在 [Logo / Icon](docs/ui.md#logo--icon) 维护。这些是唯一维护入口，用户当前要求优先于文档。
 
@@ -18,6 +18,8 @@
 - Schwab的原生账户、只读历史生命周期与显式卖出流程由 `schwab.py` 维护，`schwab_history.py` 独立归一成交并计算 FIFO 展示字段；行情参考复用 Longbridge 图表缓存，网关固定函数保留单次写入与未知结果契约。唯一语义见 Schwab 账户与交易；交易验证不向真实券商提交、修改或撤销订单。
 - 买卖数量共用前端整股档位，数量语义见 [Schwab 交易区](docs/schwab.md#交易区与图上操作)，标尺几何见 [Chart UI](docs/chart-ui.md#trade-ticket)。
 - TypeScript 改动后 npm run build --prefix ui；数据/调度改动只做相关的必要真实数据验证与定向用例。历史记录不能当成本轮 live 证据。
+- Python 3.12+ 从仓库源码运行，正式服务和模拟器使用根目录 requirements.txt 与 .venv；pyproject.toml 只维护 pytest 设置。
+- 全站 Warning 的优先级、胶囊与就地原因见 [Warning](docs/ui.md#warning)。系统连接故障全局去重，诊断和价格 Alert 含义独立。
 
 - Scan、Monitor Focus 和 Holdings 共用 `symbol-row.ts` 的 Grid 行、列和基础选股导航。Symbol 行的悬停、选中、价格／量能分区与未读波浪只按 [Symbol row template](docs/ui.md#symbol-row-template)。配色见 [Color palette](docs/ui.md#color-palette)，复用 `ui/src/palette.ts`。提醒复用 `attention.ts` 与 `AlertEngine.notify`，未读只保留最新一条，按来源处理暂停与 Focus ADR 失效，禁止叠加或保存通知历史。实时价格底色独立于边缘波浪。
 

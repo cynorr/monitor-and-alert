@@ -9,7 +9,7 @@ import { attentionState, autoAlertButton } from './attention.js';
 import { adjacentSymbol, extendedPercentText, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow, type ListColumn } from './symbol-row.js';
 import { rankedRows, type IntradayState } from './intraday-state.js';
 
-export type ListState = { schwab?: import('./schwab-data.js').SchwabState | null; trading_enabled?: boolean; type?: string; board: Ticker[]; editable: boolean; mode?: string; app_mode?: 'scan' | 'monitor'; mock?: boolean; date?: string; dates?: string[]; preferences?: Preferences; workspace_error?: string | null; notice?: string; holding_symbols?: string[]; current_regular_session?: boolean; massive?: MassiveState | null; scan_running?: boolean; intraday?: IntradayState };
+export type ListState = { schwab?: import('./schwab-data.js').SchwabState | null; trading_enabled?: boolean; type?: string; board: Ticker[]; editable: boolean; mode?: string; app_mode?: 'scan' | 'monitor'; mock?: boolean; date?: string; dates?: string[]; preferences?: Preferences; workspace_error?: string | null; notice?: string; holding_symbols?: string[]; current_regular_session?: boolean; massive?: MassiveState | null; scan_running?: boolean; intraday?: IntradayState; quote_health?: string | null; quote_warnings?: Record<string, string>; earnings_warning?: boolean };
 
 type Candidate = { ticker: string; name: string };
 type Search = { list: string; section: string; candidate?: Candidate; message: string; lookup?: Promise<Candidate | null> };
@@ -17,6 +17,7 @@ type Search = { list: string; section: string; candidate?: Candidate; message: s
 export class Watchlist {
     scan?: ScanControls;
     tickers: Ticker[] = [];
+    quoteWarnings: Record<string, string> = {};
     selected = '';
     keyboardEnabled = true;
     private editable = false;
@@ -142,7 +143,7 @@ export class Watchlist {
             if (event.key === 'Escape') this.endSearch(); else void this.commitSearch();
             return;
         }
-        if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable]') ||
+        if ((event.target as HTMLElement).closest('input,textarea,select,[contenteditable],.warning-icon') ||
             !this.keyboardEnabled || this.search) return;
         if (['PageUp', 'PageDown'].includes(event.key) && !event.shiftKey) {
             event.preventDefault(); this.jumpSection(event.key === 'PageDown' ? 1 : -1); return;
@@ -397,7 +398,7 @@ export class Watchlist {
     }
 
     private createRow(ticker: Ticker, columns: ListColumn[], scan: boolean) {
-        const { row, cells, name } = symbolRow(ticker.ticker, columns, this.priceEnd);
+        const { row, cells } = symbolRow(ticker.ticker, columns, this.priceEnd);
         row.dataset.renderKey = this.rowKey(ticker);
         row.dataset.symbol = ticker.symbol; row.dataset.ticker = ticker.ticker; row.dataset.list = ticker.status;
         row.dataset.pinned = String(!!ticker.pinned);
@@ -407,8 +408,6 @@ export class Watchlist {
             const cell = cells[column.field];
             if (column.field === 'symbol') {
                 cell.classList.add('scan-symbol');
-                const mark = document.createElement('span'); mark.className = 'warn'; mark.textContent = '!'; mark.hidden = true;
-                name.append(mark);
                 if (ticker.is_new) {
                     const flag = document.createElement('span'); flag.className = 'symbol-flag new';
                     flag.textContent = 'NEW'; cell.append(flag);
@@ -456,9 +455,7 @@ export class Watchlist {
 
     private updateRow(ticker: Ticker, row: HTMLElement, scan: boolean) {
         const state = this.stateVisible ? this.intraday.symbols[ticker.symbol] : undefined;
-        updateSymbolRow(row, ticker.symbol, ticker.symbol === this.selected, state, this.attention);
-        const errors = [...(ticker.errors ?? []), ...(ticker.quote?.error ? ['Quote: ' + ticker.quote.error] : [])];
-        const mark = row.querySelector<HTMLElement>('.warn')!; mark.hidden = !errors.length; mark.title = errors.join('\n');
+        updateSymbolRow(row, ticker.symbol, ticker.symbol === this.selected, state, this.attention, this.quoteWarnings[ticker.symbol]);
         row.querySelectorAll<HTMLButtonElement>('.row-actions button').forEach(button => { button.disabled = this.busy || this.scan?.busy === true; });
         const value = (field: string, text: string, title = '', change?: number | null) => {
             const cell = row.querySelector<HTMLElement>(`[data-field="${field}"]`);

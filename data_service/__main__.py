@@ -17,7 +17,7 @@ from .workspace import Workspace, resolve_latest_workspace
 
 
 def parser():
-    result = argparse.ArgumentParser(description='Scan and Monitor workbench')
+    result = argparse.ArgumentParser(description='Torque')
     result.add_argument('command', choices=('universe', 'serve', 'reconcile', 'verify', 'scan', 'massive', 'longbridge-usage'))
     result.add_argument('--workspace', type=Path, help='Pin a workspace file instead of following the latest Scan day')
     result.add_argument('--credentials', type=Path, default=DEFAULT_CREDENTIALS,

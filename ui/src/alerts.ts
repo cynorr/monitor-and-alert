@@ -4,6 +4,7 @@ import { $ } from './types.js';
 import { post } from './api.js';
 import { palette } from './palette.js';
 import { horizontalLines, nearPriceLine, panePoint, priceAtPointer } from './price-lines.js';
+import { warningCapsule } from './warnings.js';
 
 export type PriceAlert = { id: string; symbol: string; price_cents: number; generation: number; state: 'active' | 'triggered'; expires_at: number };
 export type AlertNotice = { symbol: string; direction: 'up' | 'down'; level: 1 | 2; fired_at: number };
@@ -167,7 +168,6 @@ export class AlertController {
                 if (!event.repeat) void this.mutate({ action: 'delete', id: this.selected });
             }
         }, true);
-        $('alert-error-close').addEventListener('click', () => { this.error = ''; this.render(); });
     }
     update(value: AlertState) {
         this.value = value;
@@ -175,13 +175,12 @@ export class AlertController {
         this.redraw(); this.render(); this.changed(value);
     }
     choose(id: string) { this.selected = id; this.redraw(); }
-    changeSymbol() { this.layers.forEach(layer => layer.cancel()); this.choose(''); }
+    changeSymbol() { this.layers.forEach(layer => layer.cancel()); this.choose(''); this.error = ''; this.render(); }
     redraw() { this.layers.forEach(layer => layer.primitive.requestUpdate()); }
     async mutate(payload: object): Promise<boolean> {
         try {
             const value = await post<AlertState>('alerts', payload);
             this.update(value);
-            if (value.error) throw new Error(value.error);
             this.error = ''; this.render(); return true;
         } catch (error) { this.error = (error as Error).message; this.render(); return false; }
     }
@@ -201,8 +200,8 @@ export class AlertController {
         }
     }
     private render() {
-        const message = this.error || this.value?.error || this.value?.sound.error || '';
-        $('alert-error').hidden = !message;
-        $('alert-error-message').textContent = message;
+        warningCapsule($('alert-trigger-warning'), this.value?.error ? 'Alert trigger could not be saved' : '');
+        warningCapsule($('alert-sound-warning'), this.value?.sound.error ? 'Alert sound unavailable' : '');
+        warningCapsule($('alert-action-error'), this.error);
     }
 }

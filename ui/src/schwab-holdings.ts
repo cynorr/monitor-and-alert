@@ -3,6 +3,7 @@ import { adjacentSymbol, extendedPercentText, listCells, listHeader, listMinimum
 import { attentionState, autoAlertButton } from './attention.js';
 import { compareRank, type IntradayState } from './intraday-state.js';
 import { numeric, openPercent, entryAmount, holdingTag, holdingDetails, type SchwabState, type AccountRow, type Position, type HoldingDetail } from './schwab-data.js';
+import { warningCapsule } from './warnings.js';
 
 export function orderedAccountRows(rows: AccountRow[], sort: string, intraday: IntradayState) {
     const kind = { entry: 0, holding: 1, order: 2, sold: 3 };
@@ -51,6 +52,7 @@ const monitorsIntraday = (row: AccountRow) => row.kind === 'holding' || row.kind
 
 export class SchwabHoldings {
     selected = '';
+    quoteWarnings: Record<string, string> = {};
     attention = attentionState();
     private data: SchwabState | null = null;
     private states: IntradayState = { enabled: false, symbols: {} };
@@ -104,10 +106,16 @@ export class SchwabHoldings {
         this.data = data; this.regular = regular; this.states = states ?? { enabled: false, symbols: {} }; this.render();
     }
     tick() {
-        const time = this.data?.account_updated_at, node = $('schwab-updated');
-        node.hidden = !!time && Date.now() - Date.parse(time) < 60_000;
+        const accountTime = this.data?.account_updated_at, ordersTime = this.data?.orders_updated_at;
+        const health = this.data?.health;
+        const warning = health?.auth_status === 'auth_required' ? 'Schwab authorization required' :
+            this.data?.account_refresh_failed ? 'Schwab account or orders unavailable' : '';
+        const time = warning && ordersTime && (!accountTime || ordersTime < accountTime) ? ordersTime : accountTime;
+        const node = $('schwab-updated');
+        warningCapsule($('schwab-warning'), warning);
+        node.hidden = !warning && !!time && Date.now() - Date.parse(time) < 60_000;
         node.textContent = time ? new Date(time).toLocaleTimeString('en-GB', { hour12: false }) : 'Loading…';
-        node.title = `Schwab account ${time ?? 'not initialized'} · orders ${this.data?.orders_updated_at ?? 'not initialized'}`;
+        node.title = `Schwab account ${accountTime ?? 'not initialized'} · orders ${ordersTime ?? 'not initialized'}`;
     }
     private selectRow(symbol: string, scroll = false) {
         this.select(symbol, symbol);
@@ -143,7 +151,7 @@ export class SchwabHoldings {
     private measureWidth() {
         if (this.collapsed) return;
         const signature = Array.from(this.grid.querySelectorAll<HTMLElement>('[data-field]:not([hidden])'),
-            cell => cell.textContent?.length ?? 0).join(',');
+            cell => `${cell.textContent?.length ?? 0}${cell.querySelector('.warning-icon:not([hidden])') ? '!' : ''}`).join(',');
         if (signature === this.widthSignature) return;
         this.widthSignature = signature;
         this.minimumWidth = Math.max(this.minimumWidth, listMinimumWidth(this.grid));
@@ -261,7 +269,7 @@ export class SchwabHoldings {
             cells.sold_percent.textContent = sold == null || sold === 0 ? '' : sold < .5 ? '<1%' : Math.round(sold) + '%';
             const monitored = monitorsIntraday(item);
             const state = this.regular && monitored ? this.states.symbols[item.symbol] : undefined;
-            updateSymbolRow(row, monitored ? item.symbol : '', item.symbol === this.selected, state, this.attention);
+            updateSymbolRow(row, monitored ? item.symbol : '', item.symbol === this.selected, state, this.attention, this.quoteWarnings[item.symbol]);
             desired.push(row);
             if (this.expanded.has(item.symbol)) {
                 for (const value of detail) {

@@ -1,7 +1,7 @@
 # Schwab Local Trading Backend
 ## 后端设计与 API 规范
 
-**状态：已迁入 Market Monitor 的后端网关设计与协议参考。当前产品和集成入口见 [Schwab账户与交易](schwab.md)。认证、内存状态、恢复、订单规范、风控和零写重试规则继续维护于本文；保留的 FastAPI/SSE 协议用于网关兼容及离线协议测试，正式服务使用现有 8765 HTTP/WebSocket，不启动 5678 独立服务。**
+**Torque 的后端网关设计与协议参考。当前产品和集成入口见 [Schwab账户与交易](schwab.md)。认证、内存状态、恢复、订单规范、风控和零写重试规则继续维护于本文；保留的 FastAPI/SSE 协议用于网关兼容及离线协议测试，正式服务使用现有 8765 HTTP/WebSocket，不启动 5678 独立服务。**
 **语言：Python 3.12+**  
 **运行环境：macOS / Mac mini**  
 **主程序：`data_service/schwab_backend.py`；网关测试：`tests/test_schwab_backend.py`**  

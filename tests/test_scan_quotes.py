@@ -203,6 +203,9 @@ def test_unavailable_scan_symbol_does_not_block_other_quotes_or_monitor(cal):
         assert quotes.connection_health == 'CONNECTED' and broker.context_calls == 1
         assert quotes.subscribed == {'CORE.US'} and quotes.quote_subscribed == {'GOOD.US'}
         assert quotes.subscription_errors == {'BAD.US': 'Symbol unavailable'}
+        assert quotes.quote_warnings() == {'BAD.US': 'Quote unavailable'}
+        quotes.connection_health = 'DISCONNECTED'
+        assert quotes.quote_warnings() == {}
         assert quotes.candle_subscribed == {('CORE.US', tf) for tf in PHASES}
         await quotes.disconnect()
     asyncio.run(scenario())

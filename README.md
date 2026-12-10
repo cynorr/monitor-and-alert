@@ -1,4 +1,4 @@
-# Market Monitor
+# Torque
 
 个人美股工作台：Scan使用Massive日线筛选，Monitor使用Longbridge双图持续看盘，整合Schwab持仓、提醒和交易。两个模式共用Focus和UI；切页不停止行情与账户后台任务。单进程Python、SQLite、同源WebSocket。
 
@@ -12,11 +12,11 @@ Intraday State（盘中状态）提供 Focus、活动 Entry 与真实余仓的 R
 
 ## 启动
 
-首次安装需 Python 3.11+：
+首次安装需 Python 3.12+。在仓库根目录创建环境并安装运行与测试依赖：
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
 | 启动方式 | 命令 | 数据 |
@@ -26,7 +26,7 @@ python3 -m venv .venv
 | Scan Mock | `.venv/bin/python -m data_service serve --mode scan --runtime runtime/scan-mock --mock-scan` | 独立合成日 K 和测试名单，MOCK 标记 |
 | Monitor 模拟器 | `./simulator/start.command --speed 30` | 临时库/名单，SIM 标记 |
 
-正式服务与 Scan Mock 在 http://127.0.0.1:8765/ 打开；模拟器在 http://127.0.0.1:18765/ 。命令同时启动后端和网页，不需另起前端。停止使用 Ctrl+C，关闭网页不停止后端。同一 runtime 只允许一个实例。
+正式服务与 Scan Mock 在 http://127.0.0.1:8765/ 打开；模拟器在 http://127.0.0.1:18765/ 。命令同时启动后端和网页，不需另起前端。停止使用 Ctrl+C，关闭网页不停止后端。同一 runtime 只允许一个实例。Safari 网页 App 的名称与图标见 [Logo / Icon](docs/ui.md#品牌与平台实现)。
 
 需要临时合成 Scan 数据时，先生成 Mock：
 
@@ -99,7 +99,7 @@ Longbridge账号按列表顺序使用，主报价使用首项；K线选号、月
 
 日常开机启动服务即可准备最新日；服务已运行但最新日还没准备好时，点击 **Refresh**。四阶段均按最新成熟交易日判断，完成的步骤跳过，失败后再次点击从未完成步骤继续。已有完整产物不会重复下载或生成；正在查看历史日时，点击后打开最新可用日。
 
-目标日仍采用美东 **18:00** 门槛：之前使用上一交易日，之后才准备当天。周末和休市日沿用上一交易日，不重新拉 split 或构建派生产物。日期下拉中的日期都是已经生成的截面；失败原因在阶段提示悬停中查看。
+目标日仍采用美东 **18:00** 门槛：之前使用上一交易日，之后才准备当天。周末和休市日沿用上一交易日，不重新拉 split 或构建派生产物。日期下拉中的日期都是已经生成的截面。准备失败时在日期和 Refresh 附近直接显示原因。
 
 修改候选配置或证券目录后，需要主动重算。先停止 Python 后台服务（Ctrl+C），再用已有本地 SQLite 重算最新完成日：
 
@@ -137,7 +137,7 @@ Alert 声音由 Python 后台直接播放，使用 macOS 自带音频命令，�
 - Monitor与Scan共享Focus分组、Tag/Filter、拖动、Shift+上下排序与折叠。Tag 按钮再次点击取消选择，空选择显示全部。行内图标展示规则计算的 Tag。Monitor显示Focus与独立Holdings，Scan显示三名单。
 - Monitor的Holdings只使用Schwab原生账户，一个symbol一行，支持Days、Sold%、NEW、逐笔FIFO历史链、Entry/Stop和Sold Today；券商当前持仓盈亏不依赖历史推导。数据、刷新与UI唯一规范见 [Schwab账户与交易](docs/schwab.md)。
 - ADR20 = 最近最多20根`(H-L)/L × 100`均值；MDV20 = 最近最多20根已完成记录的`turnover`中位数（窗口内缺金额则缺失），两模式同公式。
-- Monitor 缓存刷新与 Ready 的数据含义见 [Longbridge 数据要求](docs/longbridge-data.md)，弱提示和颜色见 [Chart status](docs/chart-ui.md#chart-status)。Scan 图表显示所选日期，准备状态只在未完成或失败时显示。
+- 全局连接、Scan 准备、Schwab 账户及订单问题显示短胶囊。个股、周期与附加资料的局部问题用圆形感叹号。见 [Warning](docs/ui.md#warning) 与 [Chart status](docs/chart-ui.md#chart-status)。
 
 ## 命令与接口
 
@@ -156,7 +156,7 @@ reconcile是有界真实近期窗口初始化，verify不联网。live验收需�
 | 接口 | 内容 |
 | --- | --- |
 | GET /health | 当前模式、Quote连接、待处理任务/错误 |
-| GET /v1/scan | 当前名单、日期、偏好和模式 |
+| GET /v1/scan | 当前名单、日期、偏好、模式及适用的实时报价状态 |
 | POST /v1/mode | `{"mode":"scan"}` 或 `{"mode":"monitor"}` |
 | POST /v1/scan | 选择日期`{"date":"D"}`；补齐并打开最新可用日`{"generate":true}`；指定日重算只用 CLI |
 | POST /v1/preferences | 同步保存完整Tag/显示偏好 |

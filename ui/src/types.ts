@@ -27,13 +27,19 @@ export type MassiveState = {
     features: PipelineStage & { date: string | null; input_revision: string | null };
 };
 export function scanProgress(value: MassiveState) {
-    const labels = { daily: 'Downloading daily', splits: 'Updating splits', bars: 'Building daily bars', features: 'Building features' };
-    const stages = Object.entries(labels) as [keyof typeof labels, string][];
-    const errors = [value.error, ...stages.map(([key]) => value[key].error)].filter((error): error is string => !!error);
-    const active = stages.find(([key]) => value[key].status === 'running');
-    const progress = active?.[1] ?? (value.running ? 'Preparing scan' : errors.length ? 'Refresh failed' : !value.ready ? 'Scan not ready' : '');
+    const labels = {
+        daily: { active: 'Downloading daily', failed: 'Daily download failed' },
+        splits: { active: 'Updating splits', failed: 'Split update failed' },
+        bars: { active: 'Building daily bars', failed: 'Daily bar build failed' },
+        features: { active: 'Building features', failed: 'Feature build failed' },
+    };
+    const stages = Object.keys(labels) as (keyof typeof labels)[];
+    const active = stages.find(key => value[key].status === 'running');
+    const failed = stages.find(key => value[key].status === 'error' || value[key].error);
+    const warning = failed ? labels[failed].failed : value.error ? 'Pipeline status could not be saved' : '';
+    const progress = active ? labels[active].active : value.running ? 'Preparing scan' : !value.ready && !warning ? 'Scan not ready' : '';
     const text = progress ? progress + ' · ' + value.target_date : '';
-    return { text, running: !!active || value.running, error: errors.length > 0, title: errors.join('\n') || text };
+    return { text, running: !!active || value.running, warning };
 }
 export type Row = {
     time: number;
@@ -90,7 +96,6 @@ export type Ticker = {
     pin_index?: number;
     excluded_at?: string;
     quote?: Quote;
-    errors?: string[];
     close?: number | null;
     adr20?: number | null;
     mdv20?: number | null;
@@ -120,6 +125,7 @@ export type View = {
         stage: 'loading' | 'basic' | 'full';
         errors: string[];
         refreshing?: boolean;
+        warnings?: Record<string, string>;
     };
 };
 export function extendedQuote(quote?: Quote) {

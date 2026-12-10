@@ -1,1 +1,1 @@
-"""Market Monitor backend. Importing the package never starts network connections."""
+"""Torque backend. Importing the package never starts network connections."""

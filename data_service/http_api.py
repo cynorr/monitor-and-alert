@@ -98,7 +98,7 @@ def create_app(service, cors_origin=None):
                                                 'mode': service.mode, 'source': source, 'quote': service.schwab.quote(symbol)})
                         if hasattr(service, 'additional_info'):
                             info = service.additional_info(symbol)
-                            signature = (symbol, request_id, source, context, service.additional.revision,
+                            signature = (symbol, request_id, source, context, service.additional.revision, info['companies_stale'],
                                          info['earnings']['last'], info['earnings']['next'])
                             if signature != last_additional:
                                 await ws.send_json({'type': 'additional_info', 'request_id': request_id,

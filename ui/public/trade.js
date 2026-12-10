@@ -2,6 +2,7 @@ import { $, dayKey } from './types.js';
 import { numeric, editableStop, activeOrders, flattenOrders } from './schwab-data.js';
 import { palette } from './palette.js';
 import { TradeLines } from './trade-lines.js';
+import { warningCapsule } from './warnings.js';
 const SPREAD_WARNING_PERCENT = 0.5;
 export function quantityStep(price) {
     const target = Math.max(1, 500 / price), magnitude = 10 ** Math.floor(Math.log10(target));
@@ -34,9 +35,11 @@ export function quantityTicks({ maximum, lastSlot: count, quantityAt }, width) {
 }
 export class TradeError extends Error {
     unknown;
-    constructor(message, unknown = false) {
+    cancelRequested;
+    constructor(message, unknown = false, cancelRequested = []) {
         super(message);
         this.unknown = unknown;
+        this.cancelRequested = cancelRequested;
     }
 }
 export async function tradeRequest(path, method = 'GET', payload) {
@@ -50,20 +53,18 @@ export async function tradeRequest(path, method = 'GET', payload) {
         const body = await response.json().catch(() => null);
         if (!response.ok) {
             const code = body?.error?.code;
-            const labels = { AUTH_REQUIRED: 'Schwab authorization required', SCHWAB_UNAVAILABLE: 'Schwab unavailable', ORDER_CONFLICT: 'Order conflict; check the current order', RISK_LIMIT_EXCEEDED: 'Order exceeds a risk or price boundary', VALIDATION_FAILED: 'Invalid order parameters', ORDER_RESULT_UNKNOWN: 'Order result unknown. Check Schwab before submitting again', SCHWAB_REJECTED: 'Schwab rejected the request' };
-            const detail = body?.error?.details?.broker_error;
-            const message = detail ? JSON.stringify(detail) : body?.error?.message;
-            const detailText = message && !/[\u3400-\u9fff]/.test(message) ? ' · ' + message : '';
-            throw new TradeError(`${labels[code] ?? 'Request failed'}${detailText}`, body?.result === 'unknown' || code === 'ORDER_RESULT_UNKNOWN' || (writing && !code && response.status >= 500));
+            const labels = { AUTH_REQUIRED: 'Schwab authorization required', SCHWAB_UNAVAILABLE: 'Schwab unavailable', ORDER_CONFLICT: 'Order conflict', RISK_LIMIT_EXCEEDED: 'Order exceeds risk or price limit', VALIDATION_FAILED: 'Invalid order parameters', SCHWAB_REJECTED: 'Schwab rejected the request', NOT_FOUND: 'Order not found' };
+            const unknown = body?.result === 'unknown' || code === 'ORDER_RESULT_UNKNOWN' || (writing && !code && response.status >= 500);
+            throw new TradeError(unknown ? 'Order result unknown' : labels[code] ?? 'Request failed', unknown, body?.error?.details?.cancel_requested);
         }
         if (!body || (writing && body.result !== 'accepted'))
-            throw new TradeError(writing ? 'Order response unknown. Check Schwab' : 'Invalid account response', writing);
+            throw new TradeError(writing ? 'Order result unknown' : 'Invalid account response', writing);
         return body;
     }
     catch (error) {
         if (error instanceof TradeError)
             throw error;
-        throw new TradeError(writing ? (error.name === 'AbortError' ? 'Request timed out · result unknown' : 'Connection lost · result unknown') : 'Cannot read Schwab quote', writing);
+        throw new TradeError(writing ? 'Order result unknown' : 'Cannot read Schwab quote', writing);
     }
     finally {
         window.clearTimeout(timeout);
@@ -96,6 +97,8 @@ export class TradeController {
     unknown = false;
     message = '';
     sequence = 0;
+    cancelRequested = [];
+    quoteFailed = false;
     acceptedTimer;
     previews = new Map();
     replacements = new Map();
@@ -159,7 +162,7 @@ export class TradeController {
             button.onclick = () => { this.ema = Number(button.dataset.emaPeriod); this.emaInitialized = true; this.auto = true; this.follow(); this.render(); };
         });
         $('trade-submit').onclick = () => void this.submit();
-        $('trade-checked').onclick = () => { this.unknown = false; this.message = ''; this.render(); };
+        $('trade-checked').onclick = () => { this.unknown = false; this.message = ''; this.cancelRequested = []; this.render(); };
         $('trade-refresh').onclick = () => { void tradeRequest('orders').catch(error => { if (!this.unknown)
             this.message = error.message; this.render(); }); };
         document.addEventListener('keydown', event => { if (event.key === 'Escape') {
@@ -195,6 +198,7 @@ export class TradeController {
         ++this.sequence;
         this.symbol = symbol;
         this.quote = { bid: null, ask: null };
+        this.quoteFailed = false;
         this.high = this.low = null;
         this.mode = null;
         this.selectedStop = null;
@@ -211,8 +215,8 @@ export class TradeController {
             if (request !== this.sequence)
                 return;
             this.updateQuote(quote);
-        }).catch(error => { if (request === this.sequence && !this.unknown) {
-            this.message = error.message;
+        }).catch(() => { if (request === this.sequence && !this.quote.updated_at) {
+            this.quoteFailed = true;
             this.render();
         } });
     }
@@ -229,15 +233,17 @@ export class TradeController {
                 if (this.selectedStop === old)
                     this.selectedStop = null;
                 if (replacement.status === 'REJECTED' && !this.unknown)
-                    this.message = 'Replacement rejected by Schwab · check current orders';
+                    this.message = 'Replacement rejected by Schwab';
             }
         }
         this.follow();
         this.render();
     }
     updateQuote(quote) {
-        if (quote.updated_at && (!this.quote.updated_at || Date.parse(quote.updated_at) >= Date.parse(this.quote.updated_at)))
+        if (quote.updated_at && (!this.quote.updated_at || Date.parse(quote.updated_at) >= Date.parse(this.quote.updated_at))) {
             this.quote = quote;
+            this.quoteFailed = false;
+        }
         this.follow();
         this.render();
     }
@@ -290,8 +296,10 @@ export class TradeController {
             return null;
         window.clearTimeout(this.acceptedTimer);
         this.busy = true;
-        if (!this.unknown)
+        if (!this.unknown) {
             this.message = '';
+            this.cancelRequested = [];
+        }
         this.render();
         try {
             const result = await tradeRequest(path, method, payload);
@@ -308,8 +316,10 @@ export class TradeController {
         }
         catch (error) {
             if (!this.unknown) {
-                this.message = error.message;
-                this.unknown = error instanceof TradeError && error.unknown;
+                const failure = error instanceof TradeError ? error : new TradeError('Request failed');
+                this.unknown = failure.unknown;
+                this.message = failure.message;
+                this.cancelRequested = failure.cancelRequested;
             }
             return null;
         }
@@ -386,7 +396,8 @@ export class TradeController {
         }));
     }
     render() {
-        const visible = this.appMode() === 'monitor' && this.state !== null;
+        const snapshot = this.state;
+        const visible = this.appMode() === 'monitor' && snapshot !== null;
         $('trade-ticket').hidden = !visible;
         if (!visible) {
             this.lines.forEach(layer => layer.update([]));
@@ -442,12 +453,20 @@ export class TradeController {
         $('trade-estimate').textContent = active && reference != null && qty != null ? Math.round(reference * qty).toLocaleString('en-US') : '';
         $('trade-risk').textContent = active && distance != null && qty != null ? `Risk ${(distance / reference * 100).toFixed(2)}% ｜ ${Math.round(distance * qty).toLocaleString('en-US')}` : '';
         const invalidStop = positionStop && !this.stopValid(this.stop) || pending && !this.stopValid(this.previews.get(pending.order_id) ?? pending.stop_price ?? '');
-        const status = !this.state ? 'Loading Schwab' : this.state.health.auth_status === 'auth_required' ? 'Schwab authorization required' : this.state.health.schwab_rest !== 'connected' ? 'Schwab unavailable · last snapshot retained' : invalidStop ? 'Stop must be positive and below Bid' : this.mode === 'ema-stop' && !this.fieldsValid() ? 'Today’s EMA order unavailable' : '';
-        $('trade-message').textContent = this.message || status;
-        $('trade-feedback').hidden = !this.message && !status && !pending;
-        $('trade-message').classList.toggle('unknown', this.unknown);
+        const health = snapshot.health;
+        const accountWarning = health.auth_status === 'auth_required' || snapshot.account_refresh_failed;
+        const restUnavailable = health.auth_status === 'valid' && health.account_initialized &&
+            health.orders_initialized && health.schwab_rest !== 'connected';
+        const status = accountWarning ? '' : this.quoteFailed ? 'Schwab quote unavailable' :
+            restUnavailable ? 'Schwab unavailable' : invalidStop ? 'Invalid Stop price' :
+                this.mode === 'ema-stop' && !this.fieldsValid() ? 'Today’s EMA order unavailable' : '';
+        const duplicate = this.message === 'Schwab authorization required' && health.auth_status === 'auth_required';
+        const message = (duplicate ? '' : this.message) || status;
+        warningCapsule($('trade-message'), message);
+        $('trade-message').classList.toggle('warning-critical', !!message && message !== 'Accepted');
+        warningCapsule($('trade-cancellations'), this.cancelRequested.length ? 'Stop cancellation requested: ' + this.cancelRequested.join(', ') : '');
+        $('trade-feedback').hidden = !message && !this.cancelRequested.length && !this.unknown;
         $('trade-checked').hidden = !this.unknown;
-        $('trade-message').classList.toggle('accepted', this.message === 'Accepted');
         $('trade-refresh').hidden = !this.unknown;
         const submit = $('trade-submit');
         submit.setAttribute('aria-busy', String(this.busy));

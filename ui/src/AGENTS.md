@@ -15,6 +15,8 @@
 - Monitor 的 Focus 与 Holdings 保留独立 selection source；Scan 日 K 统一使用本地 Massive Daily，最新报价仅作为一个独立价格轴标签。全局 Search 新股进入当日 Discover 置顶，复用 add/Pin，不建立临时预览系统。维持 request_id、mode、source 和 socket 身份检查。
 - Scan Daily及Monitor双图统一使用后端`quote.latest`，颜色直接读取trade_session；无新报价保留最后值。扩展报价独立于volume和candle，Monitor的Regular标签使用图表candle价格。
 - TS 源码是维护入口；在项目根目录用 `npm run build --prefix ui` 生成对应 public JS，不直接修改生成 JS。保留图表 vendor 文件与许可。
+- Torque 的网页标题维护在 `ui/public/index.html`，Safari 网页 App 名称与图标由静态 manifest 提供。品牌文件归到 `ui/public/brand/`，图形规格只在 [Logo / Icon](../../docs/ui.md#品牌与平台实现) 维护。
+- Warning 统一用 `warnings.ts` 与共用胶囊 CSS，个股图标由 `symbol-row.ts` 创建和更新。严重原因直显，细粒度按图标就地展开；使用现有表头空间，Chart 告警不占绘图区高度，Holdings 告警不增加标题行。位置与交互见 [Warning](../../docs/ui.md#warning)。
 - Alert 创建价格取鼠标水平线，Scan/Monitor 共用 symbol 归属；UI 不计算名单分类或直接请求券商，入选 Focus 交由同一后端操作完成，详细规则不在这里重复。
 - `alerts.ts`：公开图表primitive、手势、mutation和错误；`attention.ts`：仅symbol row的统一最新未读/节拍外观，不聚合标题；`main.ts`：所有选图和当前chart更新统一read，不区分主动/自动、不等待渲染。未读快捷键统一调用各名单jumpUnread，具体映射只维护在List交互，复用当前分组/排序，不改Tag筛选或另存游标。API持久化结果才更新横线，已读不改变灰线或generation，不建倒计时删除；未读有效期只按Alert需求由后台维护。
 - 只验证本次改动相关的离线场景；live 必须有明确范围与时限。同步唯一 UI 文档和必要产品文档，不新增交易入口、Atomic feature 自动 Alert 或通用框架。

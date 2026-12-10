@@ -64,7 +64,15 @@ test('categories keep at most two distinct heads without parenthetical or colon 
 
 test('nullable fields hide safely and names render as text', () => {
     const nodes = new Map();
-    globalThis.document = { getElementById(id) { if (!nodes.has(id)) nodes.set(id, {setAttribute(key,value) {this[key]=value;}}); return nodes.get(id); } };
+    const element = () => ({
+        dataset: {},
+        setAttribute(key, value) { this[key] = value; },
+        append(child) { this.child = child; },
+    });
+    globalThis.document = {
+        getElementById(id) { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); },
+        createElement: element,
+    };
     const display = new AdditionalInfoDisplay();
     display.update(info);
     assert.equal(nodes.get('daily-company-name').textContent, 'XYZ & Co. <name>');
@@ -73,10 +81,13 @@ test('nullable fields hide safely and names render as text', () => {
     assert.match(nodes.get('intraday-market-cap').title, /^Market Cap 1,200,000,000 ·/);
     assert.equal(nodes.get('daily-earnings-countdown').textContent, '· 6 days ago');
     assert.equal(nodes.get('daily-earnings')['data-tone'], 'reported');
+    display.update({ ...info, companies_stale: true });
+    assert.equal(nodes.get('company-name-warning').child.dataset.reason, 'Company data may be stale');
     display.update(null);
     assert.ok(['daily-company-name', 'daily-classification', 'intraday-market-cap', 'daily-earnings'].every(id => nodes.get(id).hidden));
     assert.equal(nodes.get('daily-earnings-label').textContent, '');
     assert.equal(nodes.get('daily-earnings-countdown').textContent, '');
     assert.equal(nodes.get('daily-earnings')['data-tone'], 'default');
+    assert.equal(nodes.get('company-name-warning').child.hidden, true);
     for (const cap of [null, '0', '-1', 'NaN', 'Infinity']) assert.equal(marketCap(cap), '');
 });

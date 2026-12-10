@@ -1,0 +1,14 @@
+{
+  "name": "Torque",
+  "short_name": "Torque",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/brand/torque-dock.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
