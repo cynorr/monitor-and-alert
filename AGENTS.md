@@ -11,7 +11,8 @@
 - OHLC 正数有限值与基本结构必须验证；仅上下界矛盾保留官方原值，追加 invalid_ohlc.jsonl，不修正、不告警、不重试。
 - Longbridge 获取、刷新、失败与状态遵循唯一数据要求文档，不新增历史研究功能。Massive 独立按交易日获取原始文件；split API 保留完整分页及两年窗口覆盖。
 - Longbridge 缺失和请求失败用同一回补任务重试，见 Longbridge 数据要求。Massive 按同一成熟日触发 Scan 与 Review，正式启动、新成熟日和手动刷新共用任务，见 [Massive 数据要求](docs/massive-data.md#成熟日与调度)。切模式复用三名单 Quote 订阅和后台服务，GET 与选图仅读取。
-- 独立复盘需求维护在 [docs/review.md](docs/review.md)。Scan 与 Review 共用 Massive Daily 读取和缓存。Review 双图独立就绪，后台下载按页持久化并让位。Review SQLite 保留原始和复权 5m。复用 Monitor 的 Daily 比例与 F、观察名单键盘导航和 Holdings 展开。Review 故障在本模式报告，实时订阅范围独立。
+- 独立复盘需求维护在 [docs/review.md](docs/review.md)。Scan 与 Review 共用 Massive Daily 读取和缓存。Review 双图独立就绪，后台下载按页持久化并让位。Review SQLite 保留原始和复权 5m。Trades 复用 Holdings 展开。Review 故障在本模式报告，实时订阅范围独立。
+- 三个模式共用 Daily 比例、默认间距和 F，以及按当前数据上下文的本地日图预读与切股缓存。名单键盘选股、分组标题和展开折角复用。图表见 [Chart UI](docs/chart-ui.md)，名单见 [List UI](docs/ui.md#list-ui) 和 [List 交互](docs/list-interactions.md)。
 - 验证优先使用真实数据，可直接使用现有服务，必要时可停止并重启，无需重复确认。真实接口验证明确范围与结束条件；只做本次必要验证。模拟器仍只写临时库、不读凭证、不自动回退真实 API。
 - 不输出凭证；Alert 仅按已确认的工程需求开发，不新增 Atomic feature 自动设置、下单、故障注入或回放框架。
 - 变更行为同步 behavior；变更职责/契约同步 development；UI 同步 ui 总入口及对应的唯一详细规范，不复制完整规则。验证记录写日期、环境、覆盖和未覆盖范围。

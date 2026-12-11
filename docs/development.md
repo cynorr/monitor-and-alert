@@ -35,10 +35,11 @@ Python 3.12+ 从仓库根目录运行。运行及测试依赖共用 `requirement
 | chart_cache.py / indicators.py | SDK当天序列与官方closed统一读取、revision/指标缓存；唯一指标公式 |
 | http_api.py | aiohttp 静态页面、诊断 HTTP、List mutation、WebSocket/Origin 校验 |
 | ui/src/main.ts / types.ts | WS 选择与重连、按 symbol 保存在页面内存的 Intraday 周期、显示状态、契约 |
+| ui/src/chart-history.ts | 当前数据上下文的图表缓存、相邻日图预读、按周期合并历史版本 |
 | ui/src/list.ts | 统一内联搜索/新增、输入查询生命周期、置顶与拖动/快捷键移动、折叠、共用列定义和按字段更新行 |
 | ui/src/scan.ts / filters.ts / tags.ts / board.ts | 日期/三列表、统一可见结果与持仓屏蔽、Tag 条件/外观草稿、分组/列定义和Scan格式化 |
 | ui/src/list-controls.ts / symbol-row.ts | 共用列表导航、Section、搜索候选、Symbol 行和展开树 |
-| ui/src/review.ts / review-charts.ts | Review 周分组和 tab 状态，完整历史的页面缓存与事件标记 |
+| ui/src/review.ts / review-charts.ts | Review 周分组、tab 状态、事件标记与视口 |
 | ui/src/tag-appearance.ts | 内置轮廓图案、旧 Tag 外观默认值与共用 SVG 渲染 |
 | scripts/build_scan_mock.py | 明确指定目录的合成日 K/截面/测试名单 |
 | ui/src/chart.ts / chart-settings.ts / daily-chart-view.ts / layout.ts | 共用图表/成交额显示与参数、Daily 坐标策略/等比缩放/全貌预览及裁切 primitive、交易日联动、等宽图表组与List宽度 |
@@ -133,7 +134,7 @@ Workbench 让 Scan 与 Review 共用 `MassiveDaily`。`bars` 阶段结束即重�
 
 Trades 经 Schwab 成功读取回调独立写入，Monitor 的 FIFO 和复盘标记分别投影。Focus 按快照 mtime 缓存。`POST /v1/list` 共用 lookup/add，Review lookup 只查本地 Massive Daily，add 保存 Unclassified 后交后台补缺。`POST /v1/review` 的 action=refresh 更新该组目标并重新排队失败区间。
 
-Review 的 list 消息独立于图表。`source=review` 的选择可携带客户端已缓存周期的 revisions。服务端对命中的周期跳过读库和序列化，其余周期独立准备并各发一条 `view`。每条消息只更新包含的图表，Daily 消息携带日线摘要。切换选择后丢弃旧任务结果。浏览器缓存两个 tab 当前股票的周期数据。事件和行情独立更新。详见 [Review](review.md)。
+Review 的 list 消息独立于图表。Daily 和所选盘中周期各自读取，分别发送准备好的 `view`。Daily 消息携带日线摘要。切换选择后丢弃旧任务结果。事件与行情各自更新。详见 [Review](review.md)。
 
 ## Workspace 与动态名单
 
@@ -182,9 +183,11 @@ LongbridgeClient显式enable_overnight=True。Quote的regular/pre/post/overnight
 
 ## 传输
 
-同源 HTTP 静态资源与 `/v1/universe`；`/health`、`/v1/quotes`、`/v1/bars`、`/v1/readiness`、`/v1/chart` 为只读诊断。`/v1/chart` 不改变优先级。
+同源 HTTP 提供静态资源与 `/v1/universe`。`/health`、`/v1/quotes`、`/v1/bars`、`/v1/readiness` 为只读诊断。`/v1/chart` 提供只读图表，`timeframe=1d` 只返回 Daily 和对应摘要，保持原调度优先级。
 
-UI 图表只通过 `/v1/stream`：select 消息含 symbol/timeframe/request_id/mode/source。Scan 与 Monitor 使用 watchlist 或 holdings，省略时按 watchlist。独立模拟器可省略 mode。Scan 和 Monitor 在初次、选择与重连时发送完整 bars 和指标，随后按历史版本发送，约 5Hz 图表预览和 1Hz list。Review 按 Rev 版本推送名单和历史，无更新时每五秒发心跳。list 不依赖选中 symbol/request_id，所以删空、删当前项或重连时仍可刷新名单；图表继续保留 request_id 校验。run_id标识后端实例和当前数据上下文，request_id 与 socket identity 防止串图。保留 heartbeat、慢客户端独立发送任务和 Origin 校验；不新增差量重放协议。
+当前选择及后续更新走 `/v1/stream`。`select` 带 symbol、timeframe、request_id、mode、source，可附当前 `run_id` 和已缓存周期的 revisions。服务端只认同一 `run_id` 的版本，并立即唤醒发送任务。Scan 和 Monitor 约 5 Hz 推送图表预览、约 1 Hz 推送名单。Review 按版本推送，独立读取周期完成时唤醒发送，无更新时每五秒发心跳。名单推送独立于选中 Symbol，图表更新校验模式、来源、请求和连接身份。`run_id` 标识后端实例和数据上下文。保留 Origin 校验和每连接独立的发送任务。
+
+浏览器按 `run_id` 缓存最近 12 个 Symbol 的完整 Daily，保留当前和上一只实时盘中行情，Review 保留两个 tab 所选股的盘中行情。当前日图就绪后串行预读相邻可见行和相邻非空组首行。切股优先装入目标 Symbol 已缓存的数据，再用当前选择的 WebSocket 消息更新。预读取自本机图表接口，数据上下文变化时清空并取消旧预读。
 
 list_state使用schwab字段传递原生账户快照，trading_enabled表达是否启用券商交易接入，Monitor看图不依赖该开关。GET /v1/schwab读取相同成功快照；schwab_quote推送Bid/Ask，保留symbol/request_id/mode/source身份校验。真实金融请求继续使用/v1/trade/orders/...，由原网关单次执行，未知结果不自动重发。
 
@@ -198,9 +201,9 @@ List 动作接口：`POST /v1/list`，Content-Type 为 application/json，接受
 
 Watchlist.handleKey 维护观察名单键盘入口，ScanControls 管理 Tag/Filter、日期与显示偏好。选股导航使用 Symbol 行的键盘焦点，选中行共用已有整行轮廓。行按钮和快捷键通过 actOnTicker/togglePin 共用单只动作。Focus Release 按名单归属路由，Scan/Monitor 复用 move。Delete/Backspace 通过名单焦点与已选图表提醒线分流。mutate 的 advance 参数按 [List 交互](list-interactions.md#自动下一只限定白名单) 调用。提交前保存可见顺序，等待期间阻止本次删除引起的首行候补，成功后 advanceSelection 选后项或末行。用户换股、切 List 或切模式后保留其选择。Page 导航使用已渲染非空 section 的首个 symbol，展开目标。
 
-Watchlist 和 Review 在 `list-controls.ts` 共用方向键和 Page 导航。Holdings 共用相邻 Symbol 查找、行聚焦和滚动定位。各名单提供自己的有序主行与图表选择来源。main.ts 根据已消费的方向键设置悬停开关，鼠标 pointermove 或 pointerdown 恢复。悬停使用独立绘制层，按钮在原列宽内显示。
+Watchlist 和 Review 在 `list-controls.ts` 共用方向键、Page 导航及预读目标。Holdings 共用相邻 Symbol 查找、行聚焦和滚动定位。各名单提供自己的有序主行与图表选择来源。共同的键盘切股入口隐藏名单指针和悬停层，`main.ts` 在鼠标位置变化或鼠标按下后恢复。
 
-Monitor 上下两卡共用行壳、内容边距和 Symbol 文字起点。Grid 命名列界定价格胶囊，末格对齐铃铛。symbol-row.ts 从可见表头或持仓 Grid 读取最小内容宽度，layout.ts 用各名单宽度约束分隔条。Scan 的分界线按已有 Massive 准备状态切换动画，状态文字与 Scan 导航同排。
+Scan、Monitor、Review 和 Holdings 共用标题及明细折角的轨道和 Symbol 文字起点。Grid 命名列界定价格胶囊，末格对齐铃铛。`symbol-row.ts` 从可见表头或持仓 Grid 读取最小内容宽度，`layout.ts` 用各名单宽度约束分隔条。Scan 的分界线按 Massive 准备状态切换动画，状态文字与 Scan 导航同排。
 
 前端只有一套 Search 状态（目标 Section、候选、提示与在途 lookup）。/ 和 + 共用入口；Scan全局Search目标为Discover置顶，显式Focus section的+保留目标。Scan查询本地只读SQLite并截断到所选日，Monitor使用static_info。输入后 1 秒延迟只用于 lookup，写文件仍同步立即执行。输入变化/退出会取消等待及 fetch，并以 Search 对象身份忽略迟到结果；Enter 复用正在执行的 lookup。最终 add 仍由后端验证，不能信任前端传来的证券名称。Shift 换序复用 move，目标 index 为移除主动 ticker 后的位置，不新增 swap 接口。
 

@@ -4,6 +4,7 @@ import { attentionState, autoAlertButton } from './attention.js';
 import { compareRank } from './intraday-state.js';
 import { numeric, openPercent, entryAmount, holdingTag, holdingDetails } from './schwab-data.js';
 import { warningCapsule } from './warnings.js';
+import { beginKeyboardNavigation } from './list-controls.js';
 export function orderedAccountRows(rows, sort, intraday) {
     const kind = { entry: 0, holding: 1, order: 2, sold: 3 };
     const value = (r) => sort === 'symbol' ? r.ticker : sort === 'percent' ? openPercent(r.position) : sort === 'holding_days' ? r.days_over_year ? Infinity : r.holding_days : numeric(sort in r ? r[sort] : r.position?.[sort]);
@@ -94,9 +95,10 @@ export class SchwabHoldings {
             if (!['ArrowUp', 'ArrowDown'].includes(event.key))
                 return;
             const next = adjacentSymbol(this.ordered().map(row => row.symbol), this.selected, event.key === 'ArrowDown' ? 1 : -1);
-            if (!next)
+            if (!next || next === this.selected)
                 return;
             event.preventDefault();
+            beginKeyboardNavigation();
             this.selectRow(next, true);
         });
     }
@@ -105,6 +107,13 @@ export class SchwabHoldings {
         return this.attention.eligible.has(symbol) && this.data?.rows.some(row => row.symbol === symbol && monitorsIntraday(row));
     }
     first() { const row = this.ordered()[0]; return row ? { symbol: row.symbol, key: row.symbol } : null; }
+    nearbySymbols() {
+        if (this.collapsed)
+            return [];
+        const order = this.ordered().map(row => row.symbol);
+        return [adjacentSymbol(order, this.selected, 1), adjacentSymbol(order, this.selected, -1)]
+            .filter((symbol) => !!symbol && symbol !== this.selected);
+    }
     jumpUnread() {
         const row = this.ordered().find(r => monitorsIntraday(r) && this.attention.unread.has(r.symbol));
         if (row) {
@@ -183,7 +192,7 @@ export class SchwabHoldings {
         row.dataset.holding = item.symbol;
         this.showFields(cells);
         const toggle = document.createElement('button');
-        toggle.className = 'holdings-trades';
+        toggle.className = 'symbol-disclosure';
         toggle.type = 'button';
         toggle.onclick = event => { event.stopPropagation(); this.expanded.has(item.symbol) ? this.expanded.delete(item.symbol) : this.expanded.add(item.symbol); this.render(); };
         const tag = document.createElement('small');
@@ -263,7 +272,6 @@ export class SchwabHoldings {
         this.renderColumns();
         $('schwab-content').hidden = this.collapsed;
         $('schwab-toggle').setAttribute('aria-expanded', String(!this.collapsed));
-        $('schwab-arrow').textContent = this.collapsed ? '▸' : '▾';
         $('schwab-count').textContent = String(this.data.rows.length);
         const account = this.data.account, buyingPower = numeric(account?.stock_buying_power), funds = numeric(account?.available_funds);
         $('schwab-account').textContent = integer(numeric(account?.liquidation_value));
@@ -284,7 +292,7 @@ export class SchwabHoldings {
             const { row, cells } = this.mainRow(item), detail = holdingDetails(item);
             row.dataset.holdingKind = item.kind;
             row.classList.toggle('holding-closed', item.kind === 'sold');
-            const toggle = cells.symbol.querySelector('.holdings-trades');
+            const toggle = cells.symbol.querySelector('.symbol-disclosure');
             detailToggle(toggle, item.ticker, this.expanded.has(item.symbol), !!detail.length);
             const tag = row.querySelector('.holding-tag'), nextTag = holdingTag(item);
             if (tag.textContent !== nextTag)

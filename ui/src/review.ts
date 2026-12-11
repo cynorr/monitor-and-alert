@@ -1,25 +1,26 @@
-import type { IRange, Time } from 'lightweight-charts';
 import { post } from './api.js';
+import type { ChartPosition } from './chart.js';
 import type { ListState } from './list.js';
-import { listNavigation, listSection, navigateList, searchCandidate, type Candidate } from './list-controls.js';
+import { listNavigation, listSection, navigateList, nearbyListSymbols, searchCandidate, type Candidate } from './list-controls.js';
 import { detailLabel, detailToggle, listCells, listHeader, listMinimumWidth, revealSymbolRow, selectSymbolRow, setListColumns, symbolRow } from './symbol-row.js';
-import { $, dayKey, nyTime } from './types.js';
+import { $, dayKey } from './types.js';
 
 const labels = { trades: 'Trades', focus: 'Focus' } as const;
+const tradeDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const tradeTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const columns = [
     { field: 'symbol', label: 'Symbol', width: 'minmax(max-content, 1fr)' },
-    { field: 'date', label: 'Last event · ET', width: 'max-content' },
 ] as const;
 type Tab = keyof typeof labels;
 export type ReviewEvent = { day: string; time?: number; kind: 'Buy' | 'Sell' | 'Focus' };
 type ReviewItem = { symbol: string; events: ReviewEvent[] };
 export type ReviewState = Record<Tab, ReviewItem[]> & {
     session: string; events_revision: number;
-    daily_date: string | null; daily_error: string | null;
+    daily_error: string | null;
     unclassified: string[]; job: string | null; errors: Record<string, string>;
     error: string | null; focus_error: string | null; trade_error: string | null; trade_sync: string | null;
 };
-export type ReviewPosition = { daily: IRange<Time> | null; intraday: IRange<Time> | null };
+export type ReviewPosition = { daily: ChartPosition | null; intraday: ChartPosition | null };
 
 function monday(day: string) {
     const date = new Date(day + 'T12:00:00Z');
@@ -29,7 +30,7 @@ function monday(day: string) {
 
 function tabState() {
     return { symbol: '', event: undefined as ReviewEvent | undefined, position: undefined as ReviewPosition | undefined,
-        scroll: 0, collapsed: new Set<string>(), expanded: new Set<string>() };
+        scroll: 0, collapsed: new Set<string>() };
 }
 
 export class ReviewList {
@@ -37,6 +38,7 @@ export class ReviewList {
     tab: Tab = 'trades';
     data?: ReviewState;
     private readonly rows = new Map<string, HTMLElement>();
+    private readonly expandedTrades = new Set<string>();
     private readonly items: Record<Tab, ReviewItem[]> = { trades: [], focus: [] };
     private contentKey = '';
     private pending = false;
@@ -94,6 +96,7 @@ export class ReviewList {
         const tabs = (Object.keys(labels) as Tab[]).map(id => ({ id, label: labels[id], count: this.data![id].length }));
         listNavigation('Review list', tabs, this.tab, id => this.switchTo(id), () => void this.refresh(), {
             pending: false, running: this.pending, date: false, title: 'Refresh Review and update Unclassified to the latest available day',
+            syncDate: this.data.trade_sync ? dayKey(Date.parse(this.data.trade_sync) / 1000) : undefined,
         });
     }
 
@@ -157,11 +160,11 @@ export class ReviewList {
         const row = target.closest<HTMLElement>('.symbol-row[data-symbol]');
         if (!row) return;
         const symbol = row.dataset.symbol!;
-        if (target.closest('.holdings-trades')) {
-            const expanded = this.tabs[this.tab].expanded;
+        if (target.closest('.symbol-disclosure')) {
+            const expanded = this.expandedTrades;
             if (expanded.has(symbol)) expanded.delete(symbol); else expanded.add(symbol);
             this.redraw();
-            this.rows.get(symbol)?.querySelector<HTMLButtonElement>('.holdings-trades')?.focus({ preventScroll: true });
+            this.rows.get(symbol)?.querySelector<HTMLButtonElement>('.symbol-disclosure')?.focus({ preventScroll: true });
         } else {
             this.choose(symbol);
             revealSymbolRow(this.rows.get(symbol), false);
@@ -175,11 +178,14 @@ export class ReviewList {
         });
     }
 
+    nearbySymbols() { return nearbyListSymbols(this.rows, this.selected); }
+
     render(query: string, candidate: Candidate | undefined, busy: boolean) {
         if (!this.data) return;
         const { session, events_revision } = this.data;
-        const { collapsed, expanded } = this.tabs[this.tab];
-        const key = JSON.stringify([session, events_revision, this.tab, [...collapsed], [...expanded], query, candidate, busy]);
+        const { collapsed } = this.tabs[this.tab];
+        const expanded = this.tab === 'trades' ? [...this.expandedTrades] : [];
+        const key = JSON.stringify([session, events_revision, this.tab, [...collapsed], expanded, query, candidate, busy]);
         if (this.contentKey !== key) {
             this.contentKey = key;
             const scroller = $('list-body'), top = scroller.scrollTop;
@@ -197,7 +203,7 @@ export class ReviewList {
             }
             for (const [group, items] of groups) {
                 const folded = !query && collapsed.has(group);
-                const { section } = listSection(group, group === 'Unclassified' ? group : 'Week of ' + group, items.length, folded, items[0].symbol);
+                const { section } = listSection(group, group, undefined, folded, items[0].symbol);
                 if (!folded) for (const item of items) this.appendItem(section, item);
                 result.append(section);
             }
@@ -207,7 +213,7 @@ export class ReviewList {
                 empty.textContent = 'No symbols';
                 result.append(empty);
             }
-            setListColumns(content, columns, 'date');
+            setListColumns(content, columns);
             listHeader(header, columns, () => {});
             header.hidden = !!query && !groups.size;
             host.replaceChildren(result);
@@ -219,37 +225,40 @@ export class ReviewList {
 
     private appendItem(section: HTMLElement, item: ReviewItem) {
         const ticker = item.symbol.replace(/\.US$/, '');
-        const { row, cells } = symbolRow(ticker, columns, 'date');
-        const toggle = document.createElement('button');
-        const expanded = this.tabs[this.tab].expanded.has(item.symbol);
-        detailToggle(toggle, ticker, expanded, !!item.events.length);
-        cells.symbol.prepend(toggle);
-        cells.date.textContent = item.events[0]?.day ?? '';
+        const { row, cells } = symbolRow(ticker, columns);
         row.dataset.symbol = item.symbol;
         section.append(row);
         this.rows.set(item.symbol, row);
+        if (this.tab !== 'trades' || !item.events.length) return;
+        const toggle = document.createElement('button');
+        const expanded = this.expandedTrades.has(item.symbol);
+        detailToggle(toggle, ticker, expanded, true);
+        cells.symbol.prepend(toggle);
         if (!expanded) return;
         item.events.forEach((event, index) => {
             const detail = document.createElement('div');
-            detail.className = 'list-grid-row holding-trade holding-history';
+            detail.className = 'list-grid-row holding-trade holding-history review-trade';
             detail.dataset.detailKind = event.kind;
             const cells = listCells(detail, columns);
-            detailLabel(cells.symbol, event.kind === 'Focus' ? '' : event.kind);
-            const date = document.createElement('button');
-            date.type = 'button';
-            date.dataset.part = 'date';
-            date.dataset.symbol = item.symbol;
-            date.dataset.reviewEvent = String(index);
-            date.textContent = event.time == null ? event.day : event.day + ' ' + nyTime.format(new Date(event.time * 1000));
-            date.setAttribute('aria-label', `Show ${ticker} ${event.kind} · ${date.textContent} ET`);
-            cells.date.append(date);
+            detailLabel(cells.symbol, event.kind);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.part = 'date';
+            button.dataset.symbol = item.symbol;
+            button.dataset.reviewEvent = String(index);
+            const date = document.createElement('span');
+            const time = document.createElement('span');
+            date.textContent = tradeDate.format(new Date(event.day + 'T00:00:00Z'));
+            time.textContent = event.time == null ? '' : tradeTime.format(event.time * 1000);
+            button.append(date, time);
+            button.setAttribute('aria-label', `Show ${ticker} ${event.kind} · ${date.textContent} ${time.textContent} ET`);
+            cells.symbol.append(button);
             section.append(detail);
         });
     }
 }
 
 export function reviewProgress(data: ReviewState) {
-    const sync = data.trade_sync ? 'Trades synced ' + dayKey(Date.parse(data.trade_sync) / 1000) : 'Trades waiting for Schwab history';
-    return { text: data.job ? 'Downloading ' + data.job.replace(/\.US$/, '') : sync, running: !!data.job,
+    return { text: data.job ? 'Downloading ' + data.job.replace(/\.US$/, '') : '', running: !!data.job,
         warning: data.error ?? data.trade_error ?? data.focus_error ?? (Object.keys(data.errors).length ? 'Some Review history is unavailable' : '') };
 }

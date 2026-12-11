@@ -4,6 +4,7 @@ import { attentionState, autoAlertButton } from './attention.js';
 import { compareRank, type IntradayState } from './intraday-state.js';
 import { numeric, openPercent, entryAmount, holdingTag, holdingDetails, type SchwabState, type AccountRow, type Position, type HoldingDetail } from './schwab-data.js';
 import { warningCapsule } from './warnings.js';
+import { beginKeyboardNavigation } from './list-controls.js';
 
 export function orderedAccountRows(rows: AccountRow[], sort: string, intraday: IntradayState) {
     const kind = { entry: 0, holding: 1, order: 2, sold: 3 };
@@ -83,8 +84,9 @@ export class SchwabHoldings {
                 event.isComposing || (event.target as HTMLElement).closest('input,textarea,select,button:not(.ticker),[contenteditable]')) return;
             if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
             const next = adjacentSymbol(this.ordered().map(row => row.symbol), this.selected, event.key === 'ArrowDown' ? 1 : -1);
-            if (!next) return;
+            if (!next || next === this.selected) return;
             event.preventDefault();
+            beginKeyboardNavigation();
             this.selectRow(next, true);
         });
     }
@@ -93,6 +95,12 @@ export class SchwabHoldings {
         return this.attention.eligible.has(symbol) && this.data?.rows.some(row => row.symbol === symbol && monitorsIntraday(row));
     }
     first() { const row = this.ordered()[0]; return row ? { symbol: row.symbol, key: row.symbol } : null; }
+    nearbySymbols() {
+        if (this.collapsed) return [];
+        const order = this.ordered().map(row => row.symbol);
+        return [adjacentSymbol(order, this.selected, 1), adjacentSymbol(order, this.selected, -1)]
+            .filter((symbol): symbol is string => !!symbol && symbol !== this.selected);
+    }
     jumpUnread() {
         const row = this.ordered().find(r => monitorsIntraday(r) && this.attention.unread.has(r.symbol));
         if (row) {
@@ -164,7 +172,7 @@ export class SchwabHoldings {
         const { row, cells } = symbolRow(item.ticker, columns, 'cum-vol', true);
         row.dataset.holding = item.symbol;
         this.showFields(cells);
-        const toggle = document.createElement('button'); toggle.className = 'holdings-trades';
+        const toggle = document.createElement('button'); toggle.className = 'symbol-disclosure';
         toggle.type = 'button';
         toggle.onclick = event => { event.stopPropagation(); this.expanded.has(item.symbol) ? this.expanded.delete(item.symbol) : this.expanded.add(item.symbol); this.render(); };
         const tag = document.createElement('small'); tag.className = 'symbol-flag holding-tag'; tag.hidden = true;
@@ -221,7 +229,7 @@ export class SchwabHoldings {
         }
         this.renderColumns();
         $('schwab-content').hidden = this.collapsed;
-        $('schwab-toggle').setAttribute('aria-expanded', String(!this.collapsed)); $('schwab-arrow').textContent = this.collapsed ? '▸' : '▾';
+        $('schwab-toggle').setAttribute('aria-expanded', String(!this.collapsed));
         $('schwab-count').textContent = String(this.data.rows.length);
         const account = this.data.account, buyingPower = numeric(account?.stock_buying_power), funds = numeric(account?.available_funds);
         $('schwab-account').textContent = integer(numeric(account?.liquidation_value));
@@ -239,7 +247,7 @@ export class SchwabHoldings {
             const { row, cells } = this.mainRow(item), detail = holdingDetails(item);
             row.dataset.holdingKind = item.kind;
             row.classList.toggle('holding-closed', item.kind === 'sold');
-            const toggle = cells.symbol.querySelector<HTMLButtonElement>('.holdings-trades')!;
+            const toggle = cells.symbol.querySelector<HTMLButtonElement>('.symbol-disclosure')!;
             detailToggle(toggle, item.ticker, this.expanded.has(item.symbol), !!detail.length);
             const tag = row.querySelector<HTMLElement>('.holding-tag')!, nextTag = holdingTag(item);
             if (tag.textContent !== nextTag) tag.textContent = nextTag;

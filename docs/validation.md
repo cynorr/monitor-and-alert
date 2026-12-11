@@ -1,5 +1,27 @@
 # 验证记录
 
+## 2026-12-12 · 切股耗时分解与预构建试验
+
+- 本机应用内浏览器验证 Section 折角为黑色 5 px，Review Trades 与 Monitor Holdings 的 Symbol 折角为 4 px、向右移 3 px。Review 两笔真实成交分别显示 `Dec 8 11:47` 和 `Nov 24 10:51`，时间列起点一致。TypeScript 构建与 76 项前端测试通过。
+- 隔离实例使用真实 Massive、Longbridge 和 Review 行情。下表是从按键到两图都具备数据后的首个可绘制帧中位数。Scan 只有日图。冷切每种模式 5 次，预读列只统计实际命中，Review 样本为 1h。正式后台未重启，当前 `/v1/chart?timeframe=1d` 返回 400。Safari 网页 App 和实时推送负载未单独测量。
+
+| 模式 | 冷切 | 命中日图预读 | 命中双图预读试验 |
+| --- | ---: | ---: | ---: |
+| Scan | 79 ms | 10 ms（3 次） | — |
+| Review | 179 ms | 30 ms（5 次） | 18 ms（5 次） |
+| Monitor | 81 ms | 28 ms（5 次） | 10 ms（3 次） |
+
+- Review 和 Monitor 双图预读命中的 8 次 1h 切换样本没有空白帧。Review 同一只约 3.9 万根 5m 的缓存命中样本有两次，分别为 152 ms 和 177 ms。仅序列 `setData` 占 75–91 ms。使用两只真实股票预先构建两张 5m 盘中图后，独立测试页 5 次交换图表到可绘制帧为 9–13 ms。
+- 当前 Scan 三个名单共 154 股、84,891 根日 K。读取完整有指标数据的未压缩 JSON 共 31.2 MB，Discover 的 95 股占 19.0 MB。序列读取共 5.8 秒，Node V8 一次性解析用时 79 ms，解析后的额外堆占用约 37 MB。Review 当前范围有 7,548,189 根盘中 K 线，涵盖 151 股的四个周期。
+- 单进程抽样时，SQLite 读取及 Bar 构造、指标计算、JSON 编码的中位数依次为日图 2.4 / 10.3 / 1.9 ms，Review 1h 为 16 / 58 / 11 ms，Review 长 5m 为 92 / 706 / 135 ms。双图预读和预构建仅在临时验证实例试验。
+
+## 2026-12-12 · 三模式图表切股与名单对齐
+
+- 本机在应用内浏览器使用真实 Massive 日线、Longbridge 历史缓存、Review 成交和 Focus 快照，以及当前账户的只读快照验证。Review、Scan 和 Monitor 命中预读后分别在按键处理中装入 607、607 和 1000 根日 K，用时 18.5、12.1 和 15.2 ms，计时截至向图表提交数据。
+- 三个模式键盘选股时隐藏名单指针和悬停层。Review Page Down 展开目标周。Review Trades、Focus 和 Monitor Holdings 的折角与文字轨道对齐，Trades 明细的成交时间间隔为 12 px。Scan 手动放大到 5.5 px 后切 Review 恢复 5 px，Review 切 tab 恢复原视口位置和间距。
+- 冷选同一组四个 Review 标的，终端测得既有服务的首张 Daily 消息中位数为 383 ms，修改后的隔离实例为 146 ms。`GET /v1/chart?timeframe=1d` 只返回 Daily，同一数据上下文的版本能让后续 WebSocket 选择只补所需盘中周期。
+- TypeScript 构建、76 项前端与 59 项 Python 定向用例通过。本轮未重启正式服务、连接额外券商会话或做订单操作，未单独测 Safari 网页 App。
+
 ## 2026-12-09 · 迁移后 Longbridge、Schwab 与代理
 
 - 本机 macOS 的 Torque 首页和 `/health` 均返回 200，Massive 为 Ready。Longbridge Quote 为 `DISCONNECTED`，历史任务报告 `401003 token expired`。用 SDK 5.0.0 在默认 CN 接入点对当前 Focus 的 APPN.US 做单次只读报价，两个配置账号均返回同一错误。待更新两个 Access Token 后验证行情恢复。

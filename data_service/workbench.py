@@ -395,7 +395,7 @@ class Workbench:
     def list_state(self):
         if self.mode == 'review':
             return {'app_mode': 'review', 'mode': 'review', 'review_available': True, 'board': [], 'editable': False,
-                    'review': self.review.list_state()}
+                    'run_id': self.review.session, 'review': self.review.list_state()}
         massive = self.pipeline.state() if self.pipeline else None
         now = int(self.market.now()) if self.market else int(time.time())
         holding_symbols = self.schwab.symbols(now) if self.schwab else []
@@ -403,6 +403,7 @@ class Workbench:
         quote_status = self.market.quote_status() if self.market and (self.mode == 'monitor' or current_scan) else {}
         return {'board': self.focus_board() if self.mode == 'monitor' else self.scan_board(),
                 'mode': self.market.mode if self.mode == 'monitor' and self.market else self.mode, 'app_mode': self.mode,
+                'run_id': self.run_id,
                 'editable': self.only is None and (self.mode == 'monitor' or (self.has_snapshot() and self.selected_date == self.workspace.date)),
                 'workspace_error': self.workspace.error, 'date': self.workspace.date if self.mode == 'monitor' else self.selected_date,
                 'dates': sorted((p.parent.name for p in self.workspace.root.glob('*/scan.json')), reverse=True),
@@ -456,8 +457,8 @@ class Workbench:
 
     def view(self, symbol, tf, revisions=None, source='watchlist'):
         if self.mode == 'monitor':
-            return {**self.market.view(symbol, tf, revisions), 'app_mode': self.mode,
-                    **({'trade_reference': self.trade_reference(symbol)} if self.mode == 'monitor' else {})}
+            return {**self.market.view(symbol, tf, revisions), 'app_mode': self.mode, 'run_id': self.run_id,
+                    **({'trade_reference': self.trade_reference(symbol)} if tf != '1d' else {})}
         value = self.selected_date
         chart, summary, warning = self.daily.chart(symbol, value, self.daily.revision, (revisions or {}).get('1d'))
         return {'symbol': symbol, 'timeframe': tf, 'app_mode': self.mode, 'mode': self.mode, 'mock': self.scan_mock,
@@ -658,7 +659,7 @@ class Workbench:
             return CATALOG
         if path == '/v1/chart' and self.mode == 'review':
             symbol, tf = query['symbol'][0], query.get('timeframe', ['1h'])[0]
-            if symbol not in self.review.symbols or tf not in INTRADAY:
+            if symbol not in self.review.symbols or (tf != '1d' and tf not in INTRADAY):
                 raise ValueError('Invalid Review selection')
             return await self.review.view(symbol, tf)
         if path == '/v1/chart' and self.mode == 'monitor':
@@ -671,5 +672,5 @@ class Workbench:
             symbol = query['symbol'][0]
             if symbol not in self.symbols:
                 raise ValueError('Ticker is outside this Scan workspace')
-            return self.view(symbol, '5m')
+            return self.view(symbol, '1d' if query.get('timeframe') == ['1d'] else '5m')
         raise ValueError('This endpoint is only available in Monitor mode')

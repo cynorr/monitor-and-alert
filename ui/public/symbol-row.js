@@ -9,7 +9,10 @@ export function extendedPercentText(value) {
 }
 export function setListColumns(host, columns, priceEnd) {
     host.style.setProperty('--list-columns', columns.map(({ field, width }) => `[col-${field}] ${width}`).join(' '));
-    host.style.setProperty('--price-end', `col-${priceEnd}`);
+    if (priceEnd)
+        host.style.setProperty('--price-end', `col-${priceEnd}`);
+    else
+        host.style.removeProperty('--price-end');
 }
 export function listMinimumWidth(grid, content = grid) {
     const viewport = content.parentElement;
@@ -50,24 +53,26 @@ export function symbolRow(ticker, columns, priceEnd, semantic = false) {
     const row = document.createElement('div');
     row.className = 'list-grid-row symbol-row';
     row.tabIndex = -1;
-    const priceEndIndex = columns.findIndex(column => column.field === priceEnd);
     const cells = listCells(row, columns, semantic);
-    for (const { field } of columns.slice(0, priceEndIndex))
-        cells[field].classList.add('price-cell');
     const name = document.createElement('button');
     name.className = 'ticker';
     name.type = 'button';
     name.textContent = ticker;
     name.setAttribute('aria-label', `Select ${ticker}`);
     cells.symbol.append(name);
-    warningButton(cells.symbol, ticker + ' quote warning');
-    const surface = document.createElement('span');
-    surface.className = 'price-surface';
-    surface.setAttribute('aria-hidden', 'true');
-    const wave = document.createElement('span');
-    wave.className = 'price-wave';
-    surface.append(wave);
-    row.append(surface);
+    if (priceEnd) {
+        const priceEndIndex = columns.findIndex(column => column.field === priceEnd);
+        for (const { field } of columns.slice(0, priceEndIndex))
+            cells[field].classList.add('price-cell');
+        warningButton(cells.symbol, ticker + ' quote warning');
+        const surface = document.createElement('span');
+        surface.className = 'price-surface';
+        surface.setAttribute('aria-hidden', 'true');
+        const wave = document.createElement('span');
+        wave.className = 'price-wave';
+        surface.append(wave);
+        row.append(surface);
+    }
     return { row, cells };
 }
 export function updateSymbolRow(row, symbol, active, state, attention, quoteWarning) {
@@ -92,9 +97,8 @@ export function selectSymbolRow(row, active) {
 }
 export function detailToggle(button, ticker, expanded, hasDetails) {
     button.type = 'button';
-    button.className = 'holdings-trades';
+    button.className = 'symbol-disclosure list-chevron';
     button.hidden = !hasDetails;
-    button.textContent = expanded ? '▾' : '▸';
     button.setAttribute('aria-label', `Toggle ${ticker} details`);
     button.setAttribute('aria-expanded', String(expanded));
 }

@@ -6,6 +6,8 @@ Additional Info 的唯一需求见 [docs/additional-info.md](../docs/additional-
 
 复盘需求见 [Review](../docs/review.md)。`massive/history.py` 持有 Scan 和 Review 共用的已发布日线版本和图表缓存。`review.py` 管盘中分页续传与覆盖、成交标记、Focus 日期投影及盘中版本。Workbench 在页间安排 Massive 请求，Review 日线和盘中图独立推送，故障归属各自的模式与图表。
 
+- 本地图表预读复用 `GET /v1/chart?timeframe=1d`。Workbench 名单与图表使用同一 `run_id`。`http_api.py` 校验缓存版本的上下文并立即唤醒当前选择的发送任务。传输契约见 [开发维护](../docs/development.md#传输)。
+
 - `longbridge/`仅含官方SDK入口、多账号访问台账、实时订阅与历史获取/检查；`market.py`组合行情、名单及盘中状态；`massive/pipeline.py`管理Massive准备任务。共享Bar、持久化和OHLC诊断集中在`storage.py`，图表序列与指标缓存集中在`chart_cache.py`，来源包不作为共用工具入口。
 - 列表快照发布全局 Quote 健康和逐股报价故障。历史状态只由图表和诊断入口计算，名单刷新不逐股读取历史诊断。Schwab 账户告警读取状态投影，交易网关不参与界面告警。
 

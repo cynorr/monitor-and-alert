@@ -5,7 +5,7 @@ import { collapseKey, countBadge, growthValue, listColumns, listSections, rowTag
 import { attentionState, autoAlertButton } from './attention.js';
 import { extendedPercentText, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow } from './symbol-row.js';
 import { rankedRows } from './intraday-state.js';
-import { listSection, navigateList, searchCandidate } from './list-controls.js';
+import { listSection, navigateList, nearbyListSymbols, searchCandidate } from './list-controls.js';
 export class Watchlist {
     onSelect;
     onUpdate;
@@ -60,7 +60,7 @@ export class Watchlist {
             }
             if (this.review) {
                 const symbol = target.closest('[data-symbol]')?.dataset.symbol;
-                if (this.search && symbol && !target.closest('.holdings-trades'))
+                if (this.search && symbol && !target.closest('.symbol-disclosure'))
                     this.endSearch();
                 this.review.click(target);
                 return;
@@ -234,6 +234,9 @@ export class Watchlist {
     selectRow(symbol, scroll = false) {
         this.onSelect(symbol);
         revealSymbolRow(this.rows.get(symbol), scroll);
+    }
+    nearbySymbols() {
+        return this.review?.nearbySymbols() ?? nearbyListSymbols(this.rows, this.selected);
     }
     async jumpUnread() {
         const rows = this.scan?.visible(this.tickers, 'focus', false) ?? this.tickers.filter(t => t.status === 'focus');

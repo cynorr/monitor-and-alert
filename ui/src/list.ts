@@ -8,10 +8,10 @@ import { collapseKey, countBadge, growthValue, listColumns, listSections, rowTag
 import { attentionState, autoAlertButton } from './attention.js';
 import { extendedPercentText, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow, type ListColumn } from './symbol-row.js';
 import { rankedRows, type IntradayState } from './intraday-state.js';
-import { listSection, navigateList, searchCandidate, type Candidate } from './list-controls.js';
+import { listSection, navigateList, nearbyListSymbols, searchCandidate, type Candidate } from './list-controls.js';
 import type { ReviewList, ReviewState } from './review.js';
 
-export type ListState = { schwab?: import('./schwab-data.js').SchwabState | null; trading_enabled?: boolean; type?: string; board: Ticker[]; editable: boolean; mode?: string; app_mode?: AppMode; mock?: boolean; date?: string; dates?: string[]; preferences?: Preferences; workspace_error?: string | null; notice?: string; holding_symbols?: string[]; current_regular_session?: boolean; massive?: MassiveState | null; scan_running?: boolean; intraday?: IntradayState; quote_health?: string | null; quote_warnings?: Record<string, string>; earnings_warning?: boolean; review_available?: boolean; review_error?: string | null; review?: ReviewState };
+export type ListState = { schwab?: import('./schwab-data.js').SchwabState | null; trading_enabled?: boolean; type?: string; board: Ticker[]; editable: boolean; mode?: string; app_mode?: AppMode; run_id?: string; mock?: boolean; date?: string; dates?: string[]; preferences?: Preferences; workspace_error?: string | null; notice?: string; holding_symbols?: string[]; current_regular_session?: boolean; massive?: MassiveState | null; scan_running?: boolean; intraday?: IntradayState; quote_health?: string | null; quote_warnings?: Record<string, string>; earnings_warning?: boolean; review_available?: boolean; review_error?: string | null; review?: ReviewState };
 
 type Search = { list: string; section: string; candidate?: Candidate; message: string; lookup?: Promise<Candidate | null> };
 
@@ -58,7 +58,7 @@ export class Watchlist {
             if (target.closest('[data-candidate]')) { void this.commitSearch(); return; }
             if (this.review) {
                 const symbol = target.closest<HTMLElement>('[data-symbol]')?.dataset.symbol;
-                if (this.search && symbol && !target.closest('.holdings-trades')) this.endSearch();
+                if (this.search && symbol && !target.closest('.symbol-disclosure')) this.endSearch();
                 this.review.click(target);
                 return;
             }
@@ -187,6 +187,10 @@ export class Watchlist {
     private selectRow(symbol: string, scroll = false) {
         this.onSelect(symbol);
         revealSymbolRow(this.rows.get(symbol), scroll);
+    }
+
+    nearbySymbols() {
+        return this.review?.nearbySymbols() ?? nearbyListSymbols(this.rows, this.selected);
     }
 
     async jumpUnread() {

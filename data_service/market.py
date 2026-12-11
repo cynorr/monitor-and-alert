@@ -122,6 +122,7 @@ class MarketService:
 
     def list_state(self):
         return {'board': self.board(), 'mode': self.mode, 'app_mode': 'monitor', 'trading_enabled': False,
+                'run_id': self.run_id,
                 **self.quote_status(),
                 'current_regular_session': self.calendar.is_open(int(self.now())),
                 'editable': self.workspace is not None and self.workspace_subset is None,
@@ -406,11 +407,11 @@ class MarketService:
 
     def view(self, symbol, tf, revisions=None, source='watchlist'):
         self.store.check(symbol)
-        if tf not in INTRADAY:
+        if tf != '1d' and tf not in INTRADAY:
             raise ValueError('Invalid chart timeframe')
         now = int(self.now())
         charts = {}
-        for period in ('1d', tf):
+        for period in ('1d',) if tf == '1d' else ('1d', tf):
             charts[period] = self.charts.chart(symbol, period, now,
                 known_revision=None if revisions is None else revisions.get(period))
         status = self.status(symbol, now)

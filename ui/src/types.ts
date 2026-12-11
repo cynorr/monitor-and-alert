@@ -115,7 +115,6 @@ export type View = {
     mode?: string;
     app_mode?: AppMode;
     mock?: boolean;
-    date?: string;
     charts: Record<string, ChartData>;
     quote: Quote;
     summary?: {
@@ -136,4 +135,4 @@ export function extendedQuote(quote?: Quote) {
 }
 
 export const selectionRequest = (symbol: string, timeframe: string, request_id: number, mode: AppMode, source: SelectionSource,
-    revisions?: Record<string, number>) => ({ type: 'select', symbol, timeframe, request_id, mode, source, ...(revisions && { revisions }) });
+    cached?: { run_id: string; revisions: Record<string, number> }) => ({ type: 'select', symbol, timeframe, request_id, mode, source, ...cached });

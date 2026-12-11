@@ -118,7 +118,7 @@ Tag 使用自定义纯线条轮廓，不含字母，不使用具象插画或外�
 | Focus / Hidden 行操作 | 列表轮廓和向外箭头 | Release：移出 Focus 或结束人工屏蔽 |
 | Focus / Holdings 自动报警 | 圆形按钮，启用时为铃铛，暂停时为红色斜杠铃铛，铃身轮廓在斜杠两侧留出细缝 | 仅在行选中、悬停或获得焦点时显示启用图案。暂停图案持续显示。两种状态共用一个位置 |
 | Section 新增股票 / 新建 Tag | `+` | 按所在控件明确新增目标 |
-| Section / Holdings / 交易明细 | `▸` / `▾` | 已折叠 / 已展开，点击切换，不改变名单归属 |
+| Section / Holdings / 交易明细 | 细线折角 `>`，展开时朝下。标题折角用 Ink，Symbol 明细折角小一档并向右移 3 px | 点击切换折叠状态 |
 | Holdings 列排序 | 列名下的小三角 | 当前降序列，排序只改变显示 |
 | Schwab 展开明细 | 灰色空心圆 / 实心圆 | 空心表示买入侧 Buy / Entry，实心表示卖出侧 Sold / Stop |
 | Schwab 活动订单 | 红底圆形按钮内白色 `×` | 取消指定订单；Entry/Stop 的目标规则见 Schwab 账户与交易 |
@@ -164,7 +164,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 - 图表之间保留 12px 间距，图表组与 List 之间共用一个 12px 分隔条。拖动时各图等宽，名单弹性列压缩到列定义允许的最小宽度。打开页面、切模式或双击分隔条恢复默认比例。当前可见列及 Holdings 的自然内容共同约束最小宽度。低于整体工作区的最小宽度时工作区维持其最小尺寸，名单数据区域平铺。
 - Scan 和 Review 的名单头部与左图分界等高，高度见 [Chart UI](chart-ui.md#headers-and-information)。Monitor 的头部按内容高度排布。模式按钮等宽，与 ET 同行，Search 保持整行。观察名单列头固定在自身纵向滚动区顶部。
 - ET 时钟位于 List 右上角，与模式按钮同排居中。使用 12px、26px 行高和右侧 12px 内距。Scan 和 Monitor 使用 view.server_time，Review 使用本机时间。
-- 名单按钮、section、Holdings 和结果数使用独立的 10 px 黑色常规字计数。Scan 结果数在模式按钮旁，Monitor Focus 结果数紧跟 Symbol 列头。Filter 条件数继承 Filter 按钮的字号和颜色。
+- 名单按钮、组标题与 Holdings 的计数使用独立的 10 px 黑色常规字。Scan 结果数在模式按钮旁，Monitor Focus 结果数紧跟 Symbol 列头。Filter 条件数继承 Filter 按钮的字号和颜色。
 
 ### 展示范围与控件
 
@@ -175,6 +175,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 | Review | Trades / Focus | 独立就绪的历史双图、Search、Refresh。见 [Review](review.md) |
 
 - Scan 顶部分界线上方的末行左侧为 Discover / Focus / Excluded，右侧为透明背景的日期下拉与 Refresh。日期文本用与 Tag 一致的小号中性灰，日期和 RFL 下拉共用小 V 指示。准备阶段在中部显示。分界线下方依次为 Filter/Tag 工具栏、可展开的编辑区及列头。
+- Review 的 Refresh 左侧沿用 Scan 的日期文字样式，显示最近一次成功同步成交的日期。它是静态文本。
 - Discover 与全部 Excluded 仅 Scan 展示本地 Massive Daily；明确加入 Focus 后开始实时监控。
 - 所有常规 List（Scan 与 Monitor）在前端屏蔽当前 Holdings 已有 symbol，含仅保留当天的清仓批次；可见计数、筛选、搜索、导航和单只操作使用同一屏蔽结果。后端名单、归属、Tag、订阅与原有顺序不变。
 - 同 ticker 的 Holdings 仍为独立实时选择。WS 选择携带 `source=holdings` 或 `source=watchlist`；名单刷新、折叠和筛选不得抢走已选持仓的图表。
@@ -187,7 +188,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 | --- | --- |
 | Scan | Symbol / Price / ADR20 / MDV20 / RFL 排序 / Tags / 行操作 |
 | Monitor | Symbol / Last / Chg% / Ext（仅非 regular）/ Tags / 行操作 |
-| Review | Symbol / Last event · ET |
+| Review | Symbol |
 
 - 同 ticker 只有一行，固定行高 **28px**，主体数据列保持同一水平行；Scan Growth、Tags 与行操作不换行、不增加副标题。
 - **仅 Scan** 的 Growth 数据列以排序下拉作为列头，显示当前 **RFL 1M / RFL 3M / RFL 6M / Default order**。控件沿用列名的字体与颜色，无背景或边框，右侧使用黑色向下折号。没有独立排序工具行。
@@ -201,7 +202,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 
 - Discover/Focus 按保存的 **Setup** Tag 顺序分组，最后是 Unclassified；Excluded 固定 **In 14 Days / Broken / Extended / Under-50 / Hidden**；前四类为当天候选的计算结果，仅 Hidden 保存人工屏蔽。一只股票可有多个 Tag、一个主 section。
 - 置顶是独立显示状态，不是 Tag 定义或 section：每个 List 的 Pinned 区域位于该 List 所有 section 之前，支持多个 ticker；原 section 内不重复显示。取消置顶回到仍属的 section 与其原有顺序。置顶遵循 Filter 和持仓屏蔽。Scan/Monitor 共用保存顺序，置顶区可拖动及 Shift+上下重排，不受 RFL 排序影响。Monitor 只展示 Focus 的置顶区。
-- Section 之间不画水平线，以标题行和间距区分。
+- 三个模式共用 Section 和 Holdings 的标题样式。标题和明细折角共用左侧列，明细折角略靠右。标题文字、Symbol 文字及没有明细的行保持同一起点。Section 以标题行和间距区分。
 - Scan 与 Monitor 的折叠状态独立。非搜索状态 setup 空组也显示；搜索只显示有结果的组。
 - 新进入 section 的成员放**队首**，留在同组的成员保留人工顺序。人工主 section 仅当天有效，名单归属和保存顺序按 List 设计执行。
 - Default order 下，允许在 Discover/Focus setup 组内及组间拖动。落点显示行前/行后线；落在组头或空组插入队首。筛选/搜索可见行作为完整组顺序的锚点，松手立即保存。

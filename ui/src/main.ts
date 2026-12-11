@@ -2,6 +2,7 @@ import { attentionState } from './attention.js';
 import { installPalette } from './palette.js';
 import { $, money, mdvText, nyTime, scanProgress, selectionRequest, type AppMode, type SelectionSource, type View } from './types.js';
 import { Panel, linkTradingDay } from './chart.js';
+import { ChartHistory } from './chart-history.js';
 import { Watchlist, type ListState } from './list.js';
 import { initLayout } from './layout.js';
 import { ScanControls } from './scan.js';
@@ -16,6 +17,7 @@ import { ReviewCharts } from './review-charts.js';
 installPalette();
 const layout = initLayout();
 const daily = new Panel('daily', true), intraday = new Panel('intraday', false);
+const history = new ChartHistory();
 const dayLink = linkTradingDay(daily, intraday, () => { if (appMode === 'review') review.clearEvent(); });
 const additional = new AdditionalInfoDisplay();
 const dailyWarning = warningButton($('daily-warning'), 'Daily data warning');
@@ -31,7 +33,7 @@ let selectionSource: SelectionSource = 'watchlist', holdingKey = '';
 const watchlist = new Watchlist(next => select(next, 'watchlist', ''), applyList, toggleAutoPause, layout.setWatchlistWidth);
 let appMode: AppMode = 'monitor', scanDate = '', modePending = false;
 const review = new ReviewList((next, position) => select(next, 'review', '', position), () => ({
-    daily: daily.chart.timeScale().getVisibleRange(), intraday: intraday.chart.timeScale().getVisibleRange(),
+    daily: daily.position(), intraday: intraday.position(),
 }), () => watchlist.render(), applyList, layout.setWatchlistWidth);
 const reviewCharts = new ReviewCharts(daily, intraday, dayLink, review);
 const trade = new TradeController([daily, intraday], () => appMode);
@@ -56,15 +58,19 @@ function showConnection() {
 function applyList(data: ListState) {
     const nextMode = data.app_mode ?? 'monitor';
     const reviewState = nextMode === 'review' ? data.review : undefined;
-    const changed = nextMode !== appMode || (nextMode === 'scan' && data.date !== scanDate) ||
+    const modeChanged = nextMode !== appMode;
+    const changed = modeChanged || (nextMode === 'scan' && data.date !== scanDate) ||
         (!!reviewState && reviewState.session !== review.data?.session);
     if (appMode === 'review' && nextMode !== 'review') review.remember();
+    if (changed || data.run_id) history.use(data.run_id ?? reviewState?.session);
     appMode = nextMode; scanDate = data.date ?? '';
     quoteHealth = data.quote_health ?? null;
     showConnection();
     if (changed) intraday.showPriceDayMarkers(false);
     $('intraday-panel').hidden = $('chart-gap').hidden = appMode === 'scan';
+    $('daily-state').hidden = $('intraday-state').hidden = appMode !== 'monitor';
     layout.setMode(appMode);
+    if (modeChanged) daily.resetLatest();
     document.querySelectorAll<HTMLButtonElement>('[data-app-mode]').forEach(button => {
         button.classList.toggle('active', button.dataset.appMode === appMode);
         const reviewError = button.dataset.appMode === 'review' ? data.review_error : undefined;
@@ -92,10 +98,10 @@ function applyList(data: ListState) {
         $('workspace-error').textContent = '';
         $('simulation').hidden = true;
         review.update(reviewState);
-        reviewCharts.trim();
         if (changed) review.restore();
         else if (review.selected !== symbol) select(review.selected, 'review');
         else { watchlist.render(); drawReview(activeTimeframe()); }
+        preloadNearby();
         return;
     }
     watchlist.update(data, selectionSource === 'watchlist');
@@ -107,8 +113,10 @@ function applyList(data: ListState) {
         const first = schwab.first()!; select(first.symbol, 'holdings', first.key);
     }
     if (changed && !symbol) select('');
+    preloadNearby();
 }
 function state(text: string, kind = '') {
+    if (appMode !== 'monitor') return;
     for (const id of ['daily', 'intraday']) {
         const node = $(id + '-state'); node.textContent = text; node.className = 'state ' + kind;
     }
@@ -118,11 +126,7 @@ function showState(view: View) {
     setWarning(dailyWarning, warnings?.['1d']);
     const timeframe = view.timeframe === '1h' ? '30m' : view.timeframe;
     setWarning(intradayWarning, warnings?.[timeframe]);
-    if (appMode === 'scan') {
-        $('daily-state').textContent = view.date ?? '';
-        $('intraday-state').textContent = '';
-        return;
-    }
+    if (appMode !== 'monitor') return;
     const key = view.run_id + '/' + symbol;
     if (key !== readyKey || lastStage !== view.status.stage) {
         readyKey = key; lastStage = view.status.stage; readySince = Date.now();
@@ -155,23 +159,32 @@ function showSummary(summary?: View['summary']) {
 }
 function drawReview(timeframe: string) {
     if (!symbol) return;
-    const snapshot = reviewCharts.draw(symbol, timeframe);
+    const snapshot = history.get(symbol);
+    if (snapshot) reviewCharts.draw(symbol, timeframe, snapshot);
     if (snapshot?.summary) showSummary(snapshot.summary);
     $('intraday-panel').querySelector<HTMLElement>('.last-price')!.textContent = money(intraday.rows.at(-1)?.close);
     const dailyError = snapshot?.warnings['1d'] ?? review.data?.daily_error ?? undefined;
     const intradayError = snapshot?.warnings[timeframe] ?? review.data?.errors[symbol];
     setWarning(dailyWarning, dailyError);
     setWarning(intradayWarning, intradayError);
-    ReviewCharts.status(daily, dailyError, snapshot?.charts['1d'] ? 'No Daily history' : 'Waiting for Daily data');
-    ReviewCharts.status(intraday, intradayError, 'Waiting for intraday history');
+    $('daily-empty').textContent = dailyError ? 'History unavailable' : snapshot?.charts['1d'] ? 'No Daily history' : 'Waiting for Daily data';
+    $('intraday-empty').textContent = intradayError ? 'History unavailable' : 'Waiting for intraday history';
+}
+
+function preloadNearby() {
+    if (!symbol || document.hidden || appDisconnected || socket?.readyState !== WebSocket.OPEN || !history.get(symbol)?.charts['1d']) return;
+    history.preloadDaily(appMode, selectionSource === 'holdings' ? schwab.nearbySymbols() : watchlist.nearbySymbols());
 }
 
 function apply(view: View) {
     const timeframe = activeTimeframe();
     if (view.symbol !== symbol || view.timeframe !== timeframe || (view.app_mode && view.app_mode !== appMode))
         return;
+    if (appMode === 'review' && view.run_id !== review.data?.session) return;
+    history.use(view.run_id);
+    history.receive(view);
+    if (view.charts['1d']?.bars !== undefined) preloadNearby();
     if (appMode === 'review') {
-        reviewCharts.receive(view);
         showClock(view.server_time);
         drawReview(timeframe);
         return;
@@ -198,6 +211,7 @@ function apply(view: View) {
 }
 function select(next: string, source: SelectionSource = selectionSource, key = holdingKey, position?: ReviewPosition) {
     if (appMode !== 'review') void alerts.read(next);
+    const previous = symbol;
     if (next !== symbol || source !== selectionSource || position)
         dayLink.clear();
     symbol = next;
@@ -208,13 +222,17 @@ function select(next: string, source: SelectionSource = selectionSource, key = h
     const timeframe = activeTimeframe();
     ++epoch;
     currentView = null;
+    history.retainIntraday(source === 'review' ? review.selectedSymbols : [symbol, previous]);
+    const cached = history.get(symbol);
+    if (!cached?.charts['1d']) history.stopPreload();
+    sendSelection();
     const context = appMode + '/' + (appMode === 'review' ? review.data?.session ?? '' : scanDate) + '/' + symbol + '/';
-    daily.reset(context + '1d');
-    intraday.reset(context + timeframe);
+    daily.reset(context + '1d', cached?.charts['1d']);
+    intraday.reset(context + timeframe, cached?.charts[timeframe]);
     document.querySelectorAll<HTMLElement>('.symbol').forEach(node => node.textContent = symbol.replace('.US', '') || '—');
     additional.update(null);
     document.querySelectorAll<HTMLElement>('.last-price,.adr').forEach(node => node.textContent = '—');
-    showDailyMdv();
+    showSummary(cached?.summary);
     document.querySelectorAll<HTMLElement>('.spread').forEach(node => node.hidden = true);
     setWarning(dailyWarning);
     setWarning(intradayWarning);
@@ -230,12 +248,13 @@ function select(next: string, source: SelectionSource = selectionSource, key = h
         reviewCharts.select(position);
         drawReview(timeframe);
     }
-    sendSelection();
+    preloadNearby();
 }
 function sendSelection() {
-    if (symbol && socket?.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify(selectionRequest(symbol, activeTimeframe(), epoch, appMode, selectionSource,
-            appMode === 'review' ? reviewCharts.known(symbol) : undefined)));
+    if (symbol && socket?.readyState === WebSocket.OPEN) {
+        const timeframe = activeTimeframe();
+        socket.send(JSON.stringify(selectionRequest(symbol, timeframe, epoch, appMode, selectionSource, history.known(symbol, timeframe))));
+    }
 }
 function connect() {
     clearTimeout(reconnectTimer);
@@ -265,6 +284,7 @@ function connect() {
     };
     current.onclose = () => {
         if (socket !== current) return;
+        history.use(undefined);
         if (!appDisconnected) {
             appDisconnected = true;
             showConnection();
@@ -284,8 +304,12 @@ document.querySelectorAll<HTMLButtonElement>('[data-tf]').forEach(button => butt
     select(symbol);
 }));
 const workspace = $('workspace');
+let mousePosition: [number, number] | undefined;
 function restoreRowHover(event: PointerEvent) {
-    if (event.pointerType === 'mouse' && workspace.classList.contains('keyboard-row-nav'))
+    if (event.pointerType !== 'mouse') return;
+    const moved = event.clientX !== mousePosition?.[0] || event.clientY !== mousePosition?.[1];
+    mousePosition = [event.clientX, event.clientY];
+    if (moved || event.type === 'pointerdown')
         workspace.classList.remove('keyboard-row-nav');
 }
 document.addEventListener('pointermove', restoreRowHover, { passive: true });
@@ -293,8 +317,6 @@ document.addEventListener('pointerdown', restoreRowHover, { capture: true, passi
 document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.altKey || event.shiftKey || event.isComposing ||
         (event.target as HTMLElement).closest('input,textarea,select,[contenteditable]')) return;
-    if (!event.metaKey && event.defaultPrevented && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))
-        workspace.classList.add('keyboard-row-nav');
     if (!event.metaKey && event.code === 'KeyD' && appMode === 'monitor') {
         event.preventDefault();
         if (!event.repeat) intraday.showPriceDayMarkers(true);
@@ -334,8 +356,13 @@ setInterval(() => { additional.tick(); schwab.tick(); if (appMode === 'review') 
     socket.close(); if (currentView && socket?.readyState === WebSocket.OPEN)
     showState(currentView); }, 1000);
 document.addEventListener('visibilitychange', () => {
-    if (document.hidden) intraday.showPriceDayMarkers(false);
-    else if (symbol && socket?.readyState === WebSocket.OPEN) sendSelection();
+    if (document.hidden) {
+        intraday.showPriceDayMarkers(false);
+        history.stopPreload();
+    } else if (symbol && socket?.readyState === WebSocket.OPEN) {
+        sendSelection();
+        preloadNearby();
+    }
 });
 select('');
 connect();

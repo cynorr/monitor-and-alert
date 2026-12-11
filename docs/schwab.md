@@ -44,7 +44,7 @@ Total Net Liq / P/L / P/L Day 仅汇总当前券商余仓；P/L Day Total 不合
 
 ## 持仓布局、选择与自然宽度
 
-Holdings 与模式按钮、ET 和 Search 位于 Monitor 上卡，Focus 位于下卡。标题栏在 Search 下留出间隔，从左到右为折叠箭头、Holdings 和计数，账户净值靠右。Holdings 按内容平铺，整体折叠并记忆。展开时 Total 下方留 8 px，折叠时标题栏下方留 12 px。账户总值显示为整数。最后成功账户更新时间不足一分钟时隐藏，延迟时显示原成功时间。
+Holdings 与模式按钮、ET 和 Search 位于 Monitor 上卡，Focus 位于下卡。标题栏在 Search 下留出间隔，复用名单 Section 的折角、文字缩进和计数，账户净值靠右。Holdings 按内容平铺，整体折叠并记忆。展开时 Total 下方留 8 px，折叠时标题栏下方留 12 px。账户总值显示为整数。最后成功账户更新时间不足一分钟时隐藏，延迟时显示原成功时间。见 [List UI](ui.md#section顺序与选择)。
 
 认证或账户及订单快照刷新失败的原因胶囊位于 Holdings 计数右侧，留 20px 间距，同一行显示，折叠时仍可见。标题行高度及折叠留白固定。沿用最近成功快照与更新时间，恢复后移除胶囊。单股 Longbridge 报价错误使用 Symbol 旁的局部图标。具体样式见 [Warning](ui.md#warning)。
 

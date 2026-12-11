@@ -2,7 +2,7 @@ import type { AutoscaleInfo, ISeriesPrimitive, IPrimitivePaneRenderer, IPrimitiv
 import type { Panel } from './chart.js';
 import { $, type Row } from './types.js';
 import { palette } from './palette.js';
-import { BAR_SPACING, DAILY_ANCHOR_BARS, DAILY_ANCHOR_POSITION, DAILY_PERCENT_BAR_SPACING, DAILY_PRICE_SCALE_MIN_WIDTH } from './chart-settings.js';
+import { DAILY_ANCHOR_BARS, DAILY_ANCHOR_POSITION, DAILY_PERCENT_BAR_SPACING, DAILY_PRICE_SCALE_MIN_WIDTH } from './chart-settings.js';
 
 // Daily's coordinate policy and clipping marks use public chart APIs only.
 export class DailyChartView implements ISeriesPrimitive {
@@ -76,13 +76,6 @@ export class DailyChartView implements ISeriesPrimitive {
         this.anchor = undefined;
         this.rows = [];
         this.requestUpdate();
-    }
-    resetLatest() {
-        this.restore();
-        const scale = this.panel.chart.timeScale();
-        scale.applyOptions({ barSpacing: BAR_SPACING });
-        scale.scrollToPosition(1, false);
-        this.sync();
     }
     private preview() {
         if (this.previewing || !this.rows.length) return;

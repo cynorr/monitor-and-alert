@@ -144,7 +144,10 @@ class Review:
             self.more = True
 
     def chart_versions(self, symbol, period):
-        return {'1d': self.daily.revision, period: self.intraday_versions.get(symbol, 0)}
+        versions = {'1d': self.daily.revision}
+        if period != '1d':
+            versions[period] = self.intraday_versions.get(symbol, 0)
+        return versions
 
     @property
     def symbols(self):
@@ -358,7 +361,7 @@ class Review:
             return [{'symbol': symbol, 'events': items} for symbol, items in sorted(events.items())]
 
         return {'session': self.session, 'revision': self.revision, 'events_revision': self.events_revision,
-                'daily_date': self.daily.completed_date, 'daily_error': self.daily.error,
+                'daily_error': self.daily.error,
                 'trades': board(self.trades), 'focus': board(self.focus),
                 'unclassified': sorted(self.searches.keys() - self.trades.keys() - self.focus.keys()),
                 'job': self.job, 'errors': self.errors, 'error': self.error, 'trade_error': self.trade_error,

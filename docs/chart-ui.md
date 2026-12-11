@@ -1,6 +1,6 @@
 # Chart UI
 
-Updated: 2026-12-06. This is the only current specification for general chart appearance and interaction. Alert-specific requirements are maintained only in [alert.md](alert.md) and are implemented. [ui.md](ui.md) is the UI entry point; panel widths are defined in [List UI / 宽度与视觉](ui.md#宽度与视觉). Longbridge data requirements are maintained only in [longbridge-data.md](longbridge-data.md); indicator calculations remain in [behavior.md](behavior.md) and [development.md](development.md). The product UI is English only.
+Updated: 2026-12-12. This is the current specification for general chart appearance and interaction. The product UI is English only. See [UI](ui.md), [List widths](ui.md#宽度与视觉), [Alerts](alert.md), [Longbridge data](longbridge-data.md) and [indicator behavior](behavior.md).
 
 ## Implementation principle
 
@@ -12,8 +12,8 @@ Updated: 2026-12-06. This is the only current specification for general chart ap
 
 - Monitor has Daily and Intraday charts; Scan has Daily only. Use local Lightweight Charts 5.2.0, with a main candlestick pane above a smaller turnover pane. The native pane divider remains draggable.
 - Daily owns the enlarged symbol; Intraday owns the equally styled headline price and ET clock. Both charts show OHLC. Chart cards follow the shared layout in [ui.md](ui.md#layout).
-- Default candle spacing is identical across Scan Daily, Monitor Daily and all Intraday periods. Visible history depends on spacing and panel width.
-- Keep spacing across ticker changes, mode changes and panel resizing. Short histories stay aligned right with blank space on the left. Resizing changes the number of visible candles, not candle width. Daily uses the coupled scale and reset below; Intraday retains its independent native zoom.
+- All three modes share one default candle spacing for Daily and Intraday. Visible history depends on spacing and panel width.
+- Keep spacing across ticker changes and panel resizing. Short histories stay aligned right with blank space on the left. Daily uses the coupled scale and reset below. Intraday retains its independent native zoom.
 - Manual defaults are centralized in [ui/src/chart-settings.ts](../ui/src/chart-settings.ts). Change them there, run `npm run build --prefix ui`, then refresh the page. Do not add a settings screen or saved per-symbol defaults.
 
 | Parameter | Current manual value | Effect |
@@ -45,7 +45,7 @@ Swing scanning prioritizes clear recent setups, especially the latest six months
 ### Coupled zoom and Reset
 
 - Retain native horizontal zoom and horizontal panning. A change in candle spacing changes vertical percentage distances by the same factor, preserving shape and angle. Disable independent Daily price-axis stretching, vertical panning and native axis double-click resets. Increasing pane height or window width changes coverage, not the percentage-to-spacing ratio.
-- Keep the current Daily spacing across symbols and modes. No saved per-symbol zoom or new settings UI.
+- Opening or switching modes sets Daily spacing to `BAR_SPACING`. Manual zoom lasts within the mode. Restoring a position or revealing a trading day on the linked chart moves the time axis without rescaling it.
 - Daily `↦` is **Reset view & go to latest**: end any F preview, restore default spacing and the matching vertical ratio, restore the anchor position, and immediately return to the newest available bar with one-bar right offset. Historical Scan stays on the selected date. This action does not fetch or refresh data. Intraday `↦` restores default spacing and native price autoscale, then returns to latest; ordinary Intraday zoom, price-axis scaling, panning and margins remain unchanged.
 
 ### Hold F to fit visible prices
@@ -123,7 +123,7 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 
 ## Data boundaries
 
-- Keep mode, request_id, source and socket identity checks. Mode/date changes reset chart context; backend run_id changes force full history. Indicators are calculated only in Python; reading or selecting charts does not trigger downloads.
+- Chart history belongs to the current mode and data context. The browser preloads Daily for adjacent symbols and Page Up/Page Down targets from the local service. Cached bars appear as soon as the symbol changes. A period still awaiting data shows its own loading or error state. Python computes the indicators, and preloading only reads existing history.
 - Monitor Daily, 5m, 15m and 30m use SDK candles and authoritative closed-history overlay. The backend derives 1h from the same 30m window using the [Longbridge data rules](longbridge-data.md#整点-1h).
 - Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
 - Scan and Review share completed Massive Daily bars. Review loads the same symbol history as Scan on the latest published day, plus its downloaded Regular Intraday history for the selected period. Coverage and event markers follow [Review](review.md).
@@ -136,8 +136,8 @@ Alert 在 Scan/Monitor 的创建、选择、改价、删除与跨图同步只在
 
 - Live Monitor shows a muted Refreshing label while any previously loaded official period awaits a full refresh and keeps charts and live prices visible. Loading lasts until Daily + 5m complete. Ready is yellow while the other official windows are preparing, then blue for three seconds once Daily, 5m, 15m and 30m are complete. Routine closed updates do not restart the timer.
 - Show the app or Longbridge disconnection once at the top right of the Daily header, below the earnings date and reset button. Stack simultaneous Daily warnings in that space. If the fixed header cannot show every reason at once, scroll the warning area within the header. The header rule, OHLC and chart pane stay at their usual positions. Keep the disconnect reason visible through retries until recovery and retain valid charts and quotes. Exhausted history retries and live candle faults use the affected chart's [local warning](ui.md#warning). Clock-aligned 1h uses the 30m source status. Isolated rejected rows and finite positive OHLC range contradictions remain available through diagnostics.
-- Each Review chart shows its loaded dates and local warning independently. The ready chart appears first. See [Review](review.md#名单与图表).
-- Scan uses its local Daily date and preparation status. Scan and Review show a local Daily warning if the shared database cannot be read during rebuild. The stream stays connected and the published revision clears the warning. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
+- Each Review chart appears as soon as its data is ready and shows its own local warning. See [Review](review.md#名单与图表).
+- Scan and Review show a local Daily warning if the shared database cannot be read during rebuild. The stream stays connected and the published revision clears the warning. The Scan date and preparation status are in the [List toolbar](ui.md#scan-日期与准备状态).
 
 ## Trade ticket
 

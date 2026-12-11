@@ -50,6 +50,8 @@ function syncSeries<T extends 'Candlestick' | 'Histogram' | 'Line'>(series: ISer
     return false;
 }
 
+export type ChartPosition = { lastTime: number; offset: number };
+
 export class Panel {
     chart: IChartApi;
     candles: ISeriesApi<'Candlestick'>;
@@ -182,14 +184,23 @@ export class Panel {
         this.redrawDayMarkers?.();
     }
     resetLatest() {
-        if (this.dailyView) this.dailyView.resetLatest();
-        else {
-            this.chart.timeScale().applyOptions({ barSpacing: BAR_SPACING });
-            this.chart.priceScale('right').applyOptions({ autoScale: true });
-            this.chart.timeScale().scrollToPosition(1, false);
-        }
+        if (this.dailyView) this.dailyView.restore();
+        else this.chart.priceScale('right').applyOptions({ autoScale: true });
+        const scale = this.chart.timeScale();
+        scale.applyOptions({ barSpacing: BAR_SPACING });
+        scale.scrollToPosition(1, false);
+        this.dailyView?.sync();
     }
-    reset(key: string) {
+    position(): ChartPosition | null {
+        const latest = this.active ?? this.rows.at(-1);
+        return latest ? { lastTime: latest.time, offset: this.chart.timeScale().scrollPosition() } : null;
+    }
+    restorePosition(position: ChartPosition) {
+        const lastIndex = this.rows.length - (this.active ? 0 : 1);
+        const anchor = this.active?.time === position.lastTime ? lastIndex : this.indices.get(position.lastTime);
+        this.chart.timeScale().scrollToPosition(position.offset + (anchor ?? lastIndex) - lastIndex, false);
+    }
+    reset(key: string, data?: ChartData) {
         if (this.key === key)
             return;
         this.dailyView?.reset();
@@ -207,6 +218,7 @@ export class Panel {
         this.clearLinkedPrice();
         this.chart.clearCrosshairPosition();
         this.setMarkers([]);
+        if (data) { this.render(data, true); return; }
         this.candles.setData([]);
         this.volume.setData([]);
         Object.values(this.lines).forEach(line => line.setData([]));
@@ -254,6 +266,8 @@ export class Panel {
         }
         const next = data.active;
         const rebuild = data.bars !== undefined || this.active?.time !== next?.time;
+        const scale = this.chart.timeScale();
+        const position = rebuild && this.fitted && scale.scrollPosition() < 0 ? this.position() : null;
         if (data.bars !== undefined) {
             this.rows = data.bars;
             this.indicators = data.indicators ?? {};
@@ -270,7 +284,6 @@ export class Panel {
             }
         }
         if (rebuild) {
-            const scale = this.chart.timeScale(), timeRange = scale.getVisibleRange(), browsing = scale.scrollPosition() < 0;
             const rows = [...this.rows, ...(next ? [next] : [])];
             this.days.clear();
             for (const row of rows) {
@@ -293,8 +306,8 @@ export class Panel {
                 if (snapshot) line.setData(points);
                 else syncSeries(line, points);
             }
-            if (replaced && this.fitted && browsing && timeRange)
-                scale.setVisibleRange(timeRange);
+            if (replaced && position)
+                this.restorePosition(position);
             else if (replaced && this.fitted)
                 scale.scrollToPosition(1, false);
         }
@@ -310,7 +323,6 @@ export class Panel {
             }
         }
         if (!this.fitted && latest) {
-            const scale = this.chart.timeScale();
             scale.scrollToPosition(1, false);
             this.fitted = true;
         }
@@ -373,8 +385,7 @@ export class Panel {
         const scale = this.chart.timeScale(), range = scale.getVisibleLogicalRange();
         if (!range || (logical >= range.from && logical <= range.to))
             return;
-        const half = (range.to - range.from) / 2;
-        scale.setVisibleLogicalRange({ from: logical - half, to: logical + half });
+        scale.scrollToPosition(scale.scrollPosition() + logical - (range.from + range.to) / 2, false);
     }
 }
 export function linkTradingDay(daily: Panel, intraday: Panel, onChartSelect?: () => void) {

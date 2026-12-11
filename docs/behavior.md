@@ -1,6 +1,6 @@
 # 看盘服务运行逻辑
 
-更新：2026-11-24。面向使用者；实现入口见 [development.md](development.md)，UI 总入口为 [ui.md](ui.md)，图表交互见 [chart-ui.md](chart-ui.md)，持仓显示见 [schwab.md](schwab.md)。
+更新于 2026-12-12。见 [实现维护](development.md)、[UI](ui.md)、[图表交互](chart-ui.md) 与 [持仓显示](schwab.md)。
 
 ## Alert 与入选规则
 
@@ -45,6 +45,8 @@ Massive 数据要求、拆股/整数成交量、来源时段与筛选配置统�
 ## Review
 
 历史成交和 Focus 使用独立复盘名单。Daily 复用 Massive 已发布数据，与下载的盘中周期独立就绪。复盘名单独立于实时订阅、提醒和交易操作。需求、数据范围、搜索与图表见 [Review](review.md)。
+
+三个模式切股时先显示浏览器已缓存的行情。邻近目标的 Daily 从本地历史提前读取。图表显示规则见 [Chart UI](chart-ui.md#data-boundaries)。
 
 ## List、Tag 与 Filter
 

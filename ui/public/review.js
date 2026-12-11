@@ -1,11 +1,12 @@
 import { post } from './api.js';
-import { listNavigation, listSection, navigateList, searchCandidate } from './list-controls.js';
+import { listNavigation, listSection, navigateList, nearbyListSymbols, searchCandidate } from './list-controls.js';
 import { detailLabel, detailToggle, listCells, listHeader, listMinimumWidth, revealSymbolRow, selectSymbolRow, setListColumns, symbolRow } from './symbol-row.js';
-import { $, dayKey, nyTime } from './types.js';
+import { $, dayKey } from './types.js';
 const labels = { trades: 'Trades', focus: 'Focus' };
+const tradeDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const tradeTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const columns = [
     { field: 'symbol', label: 'Symbol', width: 'minmax(max-content, 1fr)' },
-    { field: 'date', label: 'Last event · ET', width: 'max-content' },
 ];
 function monday(day) {
     const date = new Date(day + 'T12:00:00Z');
@@ -14,7 +15,7 @@ function monday(day) {
 }
 function tabState() {
     return { symbol: '', event: undefined, position: undefined,
-        scroll: 0, collapsed: new Set(), expanded: new Set() };
+        scroll: 0, collapsed: new Set() };
 }
 export class ReviewList {
     select;
@@ -26,6 +27,7 @@ export class ReviewList {
     tab = 'trades';
     data;
     rows = new Map();
+    expandedTrades = new Set();
     items = { trades: [], focus: [] };
     contentKey = '';
     pending = false;
@@ -82,6 +84,7 @@ export class ReviewList {
         const tabs = Object.keys(labels).map(id => ({ id, label: labels[id], count: this.data[id].length }));
         listNavigation('Review list', tabs, this.tab, id => this.switchTo(id), () => void this.refresh(), {
             pending: false, running: this.pending, date: false, title: 'Refresh Review and update Unclassified to the latest available day',
+            syncDate: this.data.trade_sync ? dayKey(Date.parse(this.data.trade_sync) / 1000) : undefined,
         });
     }
     async refresh() {
@@ -151,14 +154,14 @@ export class ReviewList {
         if (!row)
             return;
         const symbol = row.dataset.symbol;
-        if (target.closest('.holdings-trades')) {
-            const expanded = this.tabs[this.tab].expanded;
+        if (target.closest('.symbol-disclosure')) {
+            const expanded = this.expandedTrades;
             if (expanded.has(symbol))
                 expanded.delete(symbol);
             else
                 expanded.add(symbol);
             this.redraw();
-            this.rows.get(symbol)?.querySelector('.holdings-trades')?.focus({ preventScroll: true });
+            this.rows.get(symbol)?.querySelector('.symbol-disclosure')?.focus({ preventScroll: true });
         }
         else {
             this.choose(symbol);
@@ -172,12 +175,14 @@ export class ReviewList {
             this.choose(symbol);
         });
     }
+    nearbySymbols() { return nearbyListSymbols(this.rows, this.selected); }
     render(query, candidate, busy) {
         if (!this.data)
             return;
         const { session, events_revision } = this.data;
-        const { collapsed, expanded } = this.tabs[this.tab];
-        const key = JSON.stringify([session, events_revision, this.tab, [...collapsed], [...expanded], query, candidate, busy]);
+        const { collapsed } = this.tabs[this.tab];
+        const expanded = this.tab === 'trades' ? [...this.expandedTrades] : [];
+        const key = JSON.stringify([session, events_revision, this.tab, [...collapsed], expanded, query, candidate, busy]);
         if (this.contentKey !== key) {
             this.contentKey = key;
             const scroller = $('list-body'), top = scroller.scrollTop;
@@ -197,7 +202,7 @@ export class ReviewList {
             }
             for (const [group, items] of groups) {
                 const folded = !query && collapsed.has(group);
-                const { section } = listSection(group, group === 'Unclassified' ? group : 'Week of ' + group, items.length, folded, items[0].symbol);
+                const { section } = listSection(group, group, undefined, folded, items[0].symbol);
                 if (!folded)
                     for (const item of items)
                         this.appendItem(section, item);
@@ -209,7 +214,7 @@ export class ReviewList {
                 empty.textContent = 'No symbols';
                 result.append(empty);
             }
-            setListColumns(content, columns, 'date');
+            setListColumns(content, columns);
             listHeader(header, columns, () => { });
             header.hidden = !!query && !groups.size;
             host.replaceChildren(result);
@@ -221,37 +226,41 @@ export class ReviewList {
     }
     appendItem(section, item) {
         const ticker = item.symbol.replace(/\.US$/, '');
-        const { row, cells } = symbolRow(ticker, columns, 'date');
-        const toggle = document.createElement('button');
-        const expanded = this.tabs[this.tab].expanded.has(item.symbol);
-        detailToggle(toggle, ticker, expanded, !!item.events.length);
-        cells.symbol.prepend(toggle);
-        cells.date.textContent = item.events[0]?.day ?? '';
+        const { row, cells } = symbolRow(ticker, columns);
         row.dataset.symbol = item.symbol;
         section.append(row);
         this.rows.set(item.symbol, row);
+        if (this.tab !== 'trades' || !item.events.length)
+            return;
+        const toggle = document.createElement('button');
+        const expanded = this.expandedTrades.has(item.symbol);
+        detailToggle(toggle, ticker, expanded, true);
+        cells.symbol.prepend(toggle);
         if (!expanded)
             return;
         item.events.forEach((event, index) => {
             const detail = document.createElement('div');
-            detail.className = 'list-grid-row holding-trade holding-history';
+            detail.className = 'list-grid-row holding-trade holding-history review-trade';
             detail.dataset.detailKind = event.kind;
             const cells = listCells(detail, columns);
-            detailLabel(cells.symbol, event.kind === 'Focus' ? '' : event.kind);
-            const date = document.createElement('button');
-            date.type = 'button';
-            date.dataset.part = 'date';
-            date.dataset.symbol = item.symbol;
-            date.dataset.reviewEvent = String(index);
-            date.textContent = event.time == null ? event.day : event.day + ' ' + nyTime.format(new Date(event.time * 1000));
-            date.setAttribute('aria-label', `Show ${ticker} ${event.kind} · ${date.textContent} ET`);
-            cells.date.append(date);
+            detailLabel(cells.symbol, event.kind);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.part = 'date';
+            button.dataset.symbol = item.symbol;
+            button.dataset.reviewEvent = String(index);
+            const date = document.createElement('span');
+            const time = document.createElement('span');
+            date.textContent = tradeDate.format(new Date(event.day + 'T00:00:00Z'));
+            time.textContent = event.time == null ? '' : tradeTime.format(event.time * 1000);
+            button.append(date, time);
+            button.setAttribute('aria-label', `Show ${ticker} ${event.kind} · ${date.textContent} ${time.textContent} ET`);
+            cells.symbol.append(button);
             section.append(detail);
         });
     }
 }
 export function reviewProgress(data) {
-    const sync = data.trade_sync ? 'Trades synced ' + dayKey(Date.parse(data.trade_sync) / 1000) : 'Trades waiting for Schwab history';
-    return { text: data.job ? 'Downloading ' + data.job.replace(/\.US$/, '') : sync, running: !!data.job,
+    return { text: data.job ? 'Downloading ' + data.job.replace(/\.US$/, '') : '', running: !!data.job,
         warning: data.error ?? data.trade_error ?? data.focus_error ?? (Object.keys(data.errors).length ? 'Some Review history is unavailable' : '') };
 }

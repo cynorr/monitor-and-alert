@@ -70,11 +70,14 @@ def create_app(service, cors_origin=None):
         source = 'watchlist'
         request_id = 0
         revisions = {}
-        context = service.review.session if service.mode == 'review' else service.run_id
-        alert_changed = asyncio.Event()
+        def chart_context():
+            return service.review.session if service.mode == 'review' else service.run_id
+
+        context = revision_context = chart_context()
+        updated = asyncio.Event()
         alert_engine = getattr(service, 'alerts', None)
         if alert_engine:
-            alert_engine.watchers.add(alert_changed)
+            alert_engine.watchers.add(updated)
 
         review_loads = {}
 
@@ -90,20 +93,27 @@ def create_app(service, cors_origin=None):
                        **review.view_payload(selected, timeframe, {period: part})}
             return await asyncio.to_thread(json.dumps, message, allow_nan=False)
 
+        async def wait_for_update():
+            try:
+                await asyncio.wait_for(updated.wait(), 0.2)
+            except TimeoutError:
+                pass
+
         async def publish():
-            nonlocal revisions, context
+            nonlocal revisions, context, revision_context
             last_board = 0
             last_alerts = None
             last_additional = None
             last_review_board = last_review_selection = None
             try:
                 while not ws.closed:
-                    alert_changed.clear()
-                    current_context = service.review.session if service.mode == 'review' else service.run_id
+                    updated.clear()
+                    current_context = chart_context()
                     if context != current_context:
                         context = current_context
-                        if service.mode != 'review' or source != 'review':
+                        if revision_context != context:
                             revisions = {}
+                            revision_context = context
                         last_review_board = last_review_selection = None
                         cancel_review_loads()
                     if service.mode == 'review':
@@ -131,12 +141,13 @@ def create_app(service, cors_origin=None):
                                     if pending is not None:
                                         pending[1].cancel()
                                     task = asyncio.create_task(review_message(review, selection, period, revision))
+                                    task.add_done_callback(lambda _: updated.set())
                                     review_loads[period] = revision, task
                                 elif pending[1].done():
                                     review_loads.pop(period)
                                     revisions[period] = revision
                                     await ws.send_str(pending[1].result())
-                        await asyncio.sleep(.2)
+                        await wait_for_update()
                         continue
                     if asyncio.get_running_loop().time() - last_board >= 1:
                         await ws.send_json({'type': 'list', **service.list_state()})
@@ -165,10 +176,7 @@ def create_app(service, cors_origin=None):
                         await ws.send_json(message, dumps=lambda v: json.dumps(v, allow_nan=False))
                     else:
                         revisions = {}
-                    try:
-                        await asyncio.wait_for(alert_changed.wait(), 0.2)
-                    except TimeoutError:
-                        pass
+                    await wait_for_update()
             except (ConnectionError, RuntimeError):
                 await ws.close()
             except Exception:
@@ -195,14 +203,16 @@ def create_app(service, cors_origin=None):
                         service.select(new_symbol, new_tf, source=new_source)
                         symbol, tf, source, request_id = new_symbol, new_tf, new_source, new_id
                         cached = payload.get('revisions', {})
-                        revisions = cached if source == 'review' and isinstance(cached, dict) else {}
+                        revision_context = chart_context()
+                        revisions = cached if payload.get('run_id') == revision_context and isinstance(cached, dict) else {}
+                        updated.set()
                     except (ValueError, TypeError, KeyError, AttributeError) as exc:
                         await ws.send_json({'type': 'error', 'error': str(exc)})
                 elif msg.type == WSMsgType.ERROR:
                     break
         finally:
             if alert_engine:
-                alert_engine.watchers.discard(alert_changed)
+                alert_engine.watchers.discard(updated)
             sockets.discard(ws)
             sender.cancel()
             await asyncio.gather(sender, return_exceptions=True)

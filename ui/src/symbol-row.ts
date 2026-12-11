@@ -10,9 +10,10 @@ export function extendedPercentText(value: number | null) {
     return magnitude === '0.00' ? '' : `${value < 0 ? '-' : '+'}${magnitude}%`;
 }
 
-export function setListColumns(host: HTMLElement, columns: readonly ListColumn[], priceEnd: string) {
+export function setListColumns(host: HTMLElement, columns: readonly ListColumn[], priceEnd?: string) {
     host.style.setProperty('--list-columns', columns.map(({ field, width }) => `[col-${field}] ${width}`).join(' '));
-    host.style.setProperty('--price-end', `col-${priceEnd}`);
+    if (priceEnd) host.style.setProperty('--price-end', `col-${priceEnd}`);
+    else host.style.removeProperty('--price-end');
 }
 
 export function listMinimumWidth(grid: HTMLElement, content = grid) {
@@ -53,13 +54,11 @@ export function listHeader<Field extends string>(row: HTMLElement, columns: read
     }));
 }
 
-export function symbolRow<Field extends string>(ticker: string, columns: readonly ListColumn<Field>[], priceEnd: Field, semantic = false) {
+export function symbolRow<Field extends string>(ticker: string, columns: readonly ListColumn<Field>[], priceEnd?: Field, semantic = false) {
     const row = document.createElement('div');
     row.className = 'list-grid-row symbol-row';
     row.tabIndex = -1;
-    const priceEndIndex = columns.findIndex(column => column.field === priceEnd);
     const cells = listCells(row, columns, semantic) as Record<Field | 'symbol', HTMLElement>;
-    for (const { field } of columns.slice(0, priceEndIndex)) cells[field].classList.add('price-cell');
 
     const name = document.createElement('button');
     name.className = 'ticker';
@@ -67,15 +66,19 @@ export function symbolRow<Field extends string>(ticker: string, columns: readonl
     name.textContent = ticker;
     name.setAttribute('aria-label', `Select ${ticker}`);
     cells.symbol.append(name);
-    warningButton(cells.symbol, ticker + ' quote warning');
 
-    const surface = document.createElement('span');
-    surface.className = 'price-surface';
-    surface.setAttribute('aria-hidden', 'true');
-    const wave = document.createElement('span');
-    wave.className = 'price-wave';
-    surface.append(wave);
-    row.append(surface);
+    if (priceEnd) {
+        const priceEndIndex = columns.findIndex(column => column.field === priceEnd);
+        for (const { field } of columns.slice(0, priceEndIndex)) cells[field].classList.add('price-cell');
+        warningButton(cells.symbol, ticker + ' quote warning');
+        const surface = document.createElement('span');
+        surface.className = 'price-surface';
+        surface.setAttribute('aria-hidden', 'true');
+        const wave = document.createElement('span');
+        wave.className = 'price-wave';
+        surface.append(wave);
+        row.append(surface);
+    }
     return { row, cells };
 }
 
@@ -102,9 +105,8 @@ export function selectSymbolRow(row: HTMLElement, active: boolean) {
 
 export function detailToggle(button: HTMLButtonElement, ticker: string, expanded: boolean, hasDetails: boolean) {
     button.type = 'button';
-    button.className = 'holdings-trades';
+    button.className = 'symbol-disclosure list-chevron';
     button.hidden = !hasDetails;
-    button.textContent = expanded ? '▾' : '▸';
     button.setAttribute('aria-label', `Toggle ${ticker} details`);
     button.setAttribute('aria-expanded', String(expanded));
 }

@@ -1,5 +1,4 @@
 import { palette } from './palette.js';
-import { $, dayKey } from './types.js';
 const seconds = { '5m': 300, '15m': 900, '30m': 1800, '1h': 3600 };
 function eventCandle(panel, timeframe, event) {
     const rows = panel.days.get(event.day);
@@ -35,8 +34,6 @@ export class ReviewCharts {
     intraday;
     link;
     list;
-    cache = new Map();
-    session;
     event;
     eventTime;
     position;
@@ -47,57 +44,19 @@ export class ReviewCharts {
         this.link = link;
         this.list = list;
     }
-    trim() {
-        const session = this.list.data?.session;
-        if (this.session !== session) {
-            this.cache.clear();
-            this.session = session;
-        }
-        const keep = this.list.selectedSymbols;
-        for (const symbol of this.cache.keys())
-            if (!keep.has(symbol))
-                this.cache.delete(symbol);
-    }
-    known(symbol) {
-        const snapshot = this.cache.get(symbol);
-        if (!snapshot)
-            return {};
-        return Object.fromEntries(Object.entries(snapshot.charts).map(([period, chart]) => [period, chart.revision]));
-    }
-    receive(view) {
-        if (view.run_id !== this.session)
-            return;
-        const snapshot = this.cache.get(view.symbol) ?? { charts: {}, warnings: {} };
-        for (const [period, chart] of Object.entries(view.charts)) {
-            if (chart.bars !== undefined)
-                snapshot.charts[period] = chart;
-            const warning = view.status.warnings?.[period];
-            if (warning)
-                snapshot.warnings[period] = warning;
-            else
-                delete snapshot.warnings[period];
-        }
-        if (view.summary)
-            snapshot.summary = view.summary;
-        this.cache.set(view.symbol, snapshot);
-    }
     select(position) {
         this.event = undefined;
         this.eventTime = undefined;
         this.position = position && { ...position };
         this.markerKey = '';
-        this.trim();
     }
-    draw(symbol, timeframe) {
-        const snapshot = this.cache.get(symbol);
-        if (!snapshot)
-            return;
+    draw(symbol, timeframe, snapshot) {
         const charts = snapshot.charts;
         if (charts['1d'])
             this.daily.render(charts['1d'], true);
         if (charts[timeframe])
             this.intraday.render(charts[timeframe], true);
-        const markerKey = [this.session, this.list.tab, symbol, timeframe, charts['1d']?.revision, charts[timeframe]?.revision,
+        const markerKey = [this.list.data?.session, this.list.tab, symbol, timeframe, charts['1d']?.revision, charts[timeframe]?.revision,
             this.list.data?.events_revision].join('/');
         if (markerKey !== this.markerKey) {
             this.markerKey = markerKey;
@@ -116,25 +75,12 @@ export class ReviewCharts {
         }
         this.link.restore();
         if (this.position?.daily && this.daily.rows.length) {
-            this.daily.chart.timeScale().setVisibleRange(this.position.daily);
+            this.daily.restorePosition(this.position.daily);
             this.position.daily = null;
         }
         if (this.position?.intraday && this.intraday.rows.length) {
-            this.intraday.chart.timeScale().setVisibleRange(this.position.intraday);
+            this.intraday.restorePosition(this.position.intraday);
             this.position.intraday = null;
         }
-        return snapshot;
-    }
-    static coverage(panel) {
-        const first = panel.rows[0], last = panel.rows.at(-1);
-        if (!first || !last)
-            return '';
-        const start = dayKey(first.time), end = dayKey(last.time);
-        return start === end ? start : `${start} – ${end}`;
-    }
-    static status(panel, reason, empty) {
-        const coverage = this.coverage(panel);
-        $(panel.id + '-state').textContent = coverage;
-        $(panel.id + '-empty').textContent = reason ? 'History unavailable' : empty;
     }
 }

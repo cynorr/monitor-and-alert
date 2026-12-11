@@ -24,6 +24,9 @@ export function listNavigation(label, tabs, active, select, refresh, options) {
     button.disabled = options.pending || options.running;
     button.title = options.title;
     $('scan-date').parentElement.hidden = !options.date;
+    const sync = $('review-sync-date');
+    sync.hidden = options.date || !options.syncDate;
+    sync.dateTime = sync.textContent = options.syncDate ?? '';
 }
 export function listSection(key, name, count, collapsed, first) {
     const section = document.createElement('section');
@@ -33,41 +36,47 @@ export function listSection(key, name, count, collapsed, first) {
     heading.className = 'group';
     const toggle = document.createElement('button');
     toggle.type = 'button';
+    toggle.className = 'section-toggle';
     toggle.dataset.toggle = key;
     toggle.setAttribute('aria-expanded', String(!collapsed));
     const arrow = document.createElement('span');
-    arrow.className = 'section-arrow';
-    arrow.textContent = collapsed ? '▸' : '▾';
+    arrow.className = 'list-chevron';
     arrow.setAttribute('aria-hidden', 'true');
-    toggle.append(arrow, name, countBadge(count));
+    toggle.append(arrow, name);
+    if (count !== undefined)
+        toggle.append(countBadge(count));
     heading.append(toggle);
     section.append(heading);
     return { section, heading };
 }
-export function navigateList(event, rows, selected, select) {
-    if (event.metaKey || event.shiftKey)
-        return;
-    const { key } = event;
-    const direction = key === 'ArrowDown' || key === 'PageDown' ? 1 : -1;
-    let next, section;
-    if (key === 'ArrowUp' || key === 'ArrowDown') {
-        next = adjacentSymbol(rows.keys(), selected, direction);
-    }
-    else if (key === 'PageUp' || key === 'PageDown') {
-        const groups = Array.from($('symbols').querySelectorAll('[data-section][data-first-symbol]'))
-            .filter(group => group.dataset.firstSymbol);
-        const current = rows.get(selected)?.closest('[data-section]');
-        const index = current ? groups.indexOf(current) : -1;
+const listKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'];
+function listTargets(rows, selected) {
+    const groups = Array.from($('symbols').querySelectorAll('[data-section][data-first-symbol]'));
+    const current = rows.get(selected)?.closest('[data-section]');
+    const index = current ? groups.indexOf(current) : -1;
+    function groupTarget(direction) {
         const group = groups[index < 0 ? 0 : index + direction];
-        next = group?.dataset.firstSymbol;
-        section = group?.dataset.section;
+        return { symbol: group?.dataset.firstSymbol, section: group?.querySelector('[data-toggle]')?.dataset.toggle };
     }
-    else
+    return { ArrowDown: { symbol: adjacentSymbol(rows.keys(), selected, 1) },
+        ArrowUp: { symbol: adjacentSymbol(rows.keys(), selected, -1) }, PageDown: groupTarget(1), PageUp: groupTarget(-1) };
+}
+export function nearbyListSymbols(rows, selected) {
+    return Object.values(listTargets(rows, selected)).flatMap(({ symbol }) => symbol && symbol !== selected ? [symbol] : []);
+}
+export function beginKeyboardNavigation() {
+    $('workspace').classList.add('keyboard-row-nav');
+}
+export function navigateList(event, rows, selected, select) {
+    const key = listKeys.find(value => value === event.key);
+    if (!key || event.metaKey || event.shiftKey)
         return;
     event.preventDefault();
-    if (next) {
-        select(next, section);
-        revealSymbolRow(rows.get(next));
+    const target = listTargets(rows, selected)[key];
+    if (target.symbol && target.symbol !== selected) {
+        beginKeyboardNavigation();
+        select(target.symbol, target.section);
+        revealSymbolRow(rows.get(target.symbol));
     }
 }
 export function searchCandidate(candidate, disabled) {

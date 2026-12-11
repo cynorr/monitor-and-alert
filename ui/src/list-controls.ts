@@ -3,7 +3,8 @@ import { adjacentSymbol, revealSymbolRow } from './symbol-row.js';
 import { $ } from './types.js';
 
 export function listNavigation<T extends string>(label: string, tabs: { id: T; label: string; count: number }[], active: T,
-        select: (id: T) => void, refresh: () => void, options: { pending: boolean; running: boolean; title: string; date: boolean }) {
+        select: (id: T) => void, refresh: () => void,
+        options: { pending: boolean; running: boolean; title: string; date: boolean; syncDate?: string }) {
     $('scan-navigation').hidden = false;
     const host = $('scan-lists');
     host.setAttribute('aria-label', label);
@@ -26,9 +27,12 @@ export function listNavigation<T extends string>(label: string, tabs: { id: T; l
     button.disabled = options.pending || options.running;
     button.title = options.title;
     $('scan-date').parentElement!.hidden = !options.date;
+    const sync = $('review-sync-date') as HTMLTimeElement;
+    sync.hidden = options.date || !options.syncDate;
+    sync.dateTime = sync.textContent = options.syncDate ?? '';
 }
 
-export function listSection(key: string, name: string, count: number, collapsed: boolean, first: string) {
+export function listSection(key: string, name: string, count: number | undefined, collapsed: boolean, first: string) {
     const section = document.createElement('section');
     section.dataset.section = key;
     section.dataset.firstSymbol = first;
@@ -36,39 +40,52 @@ export function listSection(key: string, name: string, count: number, collapsed:
     heading.className = 'group';
     const toggle = document.createElement('button');
     toggle.type = 'button';
+    toggle.className = 'section-toggle';
     toggle.dataset.toggle = key;
     toggle.setAttribute('aria-expanded', String(!collapsed));
     const arrow = document.createElement('span');
-    arrow.className = 'section-arrow';
-    arrow.textContent = collapsed ? '▸' : '▾';
+    arrow.className = 'list-chevron';
     arrow.setAttribute('aria-hidden', 'true');
-    toggle.append(arrow, name, countBadge(count));
+    toggle.append(arrow, name);
+    if (count !== undefined) toggle.append(countBadge(count));
     heading.append(toggle);
     section.append(heading);
     return { section, heading };
 }
 
+type ListTarget = { symbol?: string; section?: string };
+const listKeys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'] as const;
+
+function listTargets(rows: Map<string, HTMLElement>, selected: string): Record<typeof listKeys[number], ListTarget> {
+    const groups = Array.from($('symbols').querySelectorAll<HTMLElement>('[data-section][data-first-symbol]'));
+    const current = rows.get(selected)?.closest<HTMLElement>('[data-section]');
+    const index = current ? groups.indexOf(current) : -1;
+    function groupTarget(direction: number) {
+        const group = groups[index < 0 ? 0 : index + direction];
+        return { symbol: group?.dataset.firstSymbol, section: group?.querySelector<HTMLElement>('[data-toggle]')?.dataset.toggle };
+    }
+    return { ArrowDown: { symbol: adjacentSymbol(rows.keys(), selected, 1) },
+        ArrowUp: { symbol: adjacentSymbol(rows.keys(), selected, -1) }, PageDown: groupTarget(1), PageUp: groupTarget(-1) };
+}
+
+export function nearbyListSymbols(rows: Map<string, HTMLElement>, selected: string) {
+    return Object.values(listTargets(rows, selected)).flatMap(({ symbol }) => symbol && symbol !== selected ? [symbol] : []);
+}
+
+export function beginKeyboardNavigation() {
+    $('workspace').classList.add('keyboard-row-nav');
+}
+
 export function navigateList(event: KeyboardEvent, rows: Map<string, HTMLElement>, selected: string,
         select: (symbol: string, section?: string) => void) {
-    if (event.metaKey || event.shiftKey) return;
-    const { key } = event;
-    const direction = key === 'ArrowDown' || key === 'PageDown' ? 1 : -1;
-    let next: string | undefined, section: string | undefined;
-    if (key === 'ArrowUp' || key === 'ArrowDown') {
-        next = adjacentSymbol(rows.keys(), selected, direction);
-    } else if (key === 'PageUp' || key === 'PageDown') {
-        const groups = Array.from($('symbols').querySelectorAll<HTMLElement>('[data-section][data-first-symbol]'))
-            .filter(group => group.dataset.firstSymbol);
-        const current = rows.get(selected)?.closest<HTMLElement>('[data-section]');
-        const index = current ? groups.indexOf(current) : -1;
-        const group = groups[index < 0 ? 0 : index + direction];
-        next = group?.dataset.firstSymbol;
-        section = group?.dataset.section;
-    } else return;
+    const key = listKeys.find(value => value === event.key);
+    if (!key || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    if (next) {
-        select(next, section);
-        revealSymbolRow(rows.get(next));
+    const target = listTargets(rows, selected)[key];
+    if (target.symbol && target.symbol !== selected) {
+        beginKeyboardNavigation();
+        select(target.symbol, target.section);
+        revealSymbolRow(rows.get(target.symbol));
     }
 }
 
