@@ -1,6 +1,6 @@
 # List 交互
 
-更新：2026-10-30。
+更新于 2026-12-10。
 
 ## 背景与设计哲学
 
@@ -14,10 +14,10 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 
 | 范围 | 按键 | 动作 |
 | --- | --- | --- |
-| Scan / Monitor（含 Holdings） | ↑ / ↓ | 按当前名单可见的 Symbol 主行选上一只／下一只，跳过折叠组和订单明细，不循环 |
-| Daily（Scan / Monitor） | 按住 F / 松开 | 纵向适配可见日 K／恢复常规价格比例，完整规则见 [Daily setup scale](chart-ui.md#daily-setup-scale) |
-| Scan / Monitor | R | Reset view & go to latest，同时重置全部可见图表；输入/IME及修饰键除外，不按指针位置分流 |
-| Scan / Monitor | Page Up / Page Down | 跳到前／后一个非空 section 的第一只，不循环 |
+| Scan / Monitor（含 Holdings） / Review | ↑ / ↓ | 按当前名单可见的 Symbol 主行选上一只／下一只，跳过折叠组和订单明细，不循环 |
+| Daily（Scan / Monitor / Review） | 按住 F / 松开 | 纵向适配可见日 K／恢复常规价格比例，完整规则见 [Daily setup scale](chart-ui.md#daily-setup-scale) |
+| Scan / Monitor / Review | R | Reset view & go to latest，同时重置全部可见图表；输入/IME及修饰键除外，不按指针位置分流 |
+| Scan / Monitor Focus / Review | Page Up / Page Down | 展开前／后一个非空 section 并定位第一只，不循环 |
 | Scan / Monitor | End / Command + G | 查看完整Focus中按当前排列最上方的未读Alert symbol |
 | Monitor | Home / Command + U | 查看Holdings中按当前排列最上方的未读Alert symbol |
 | Scan / Monitor | Shift + ↑ / ↓ | 同 section 内向上／下移动一位，保留选中；边界不动 |
@@ -77,6 +77,8 @@ active symbol 指当前黑色实线边框选中、图表正在展示的观察名
 保留范围、Focus 自动淘汰与 Hidden 到期规则只在 [List 每日规则](list-design.md#每日规则) 维护。普通报价更新、切页、浏览器刷新和服务重启不等同于点击 Refresh。Refresh 引起的选择变化保持原实现，不接入自动下一只。
 
 ## Search 与 Add
+
+Review 复用同一输入与确认流程。精确匹配已有股票时跳转到对应名单，新候选确认后加入 Unclassified。详见 [Review](review.md#名单与图表)。
 
 - List 模块的 Tag 新增与 section 新增只使用一套加号按钮样式：26×26px、21px 字号、圆形 hover 背景；Tag 与 section 加号距面板右边同为8px。
 - Search 与可编辑 Focus setup 组的 `+` 共用唯一行内输入，placeholder 始终为 `Search`，不使用新增弹窗。`/` 随时清空并开始搜索；Scan全局新股加入当日Discover置顶，Monitor仍加入Focus；Focus 组内 `+` 指定该 section 为新增目标。Esc 退出并恢复全名单。

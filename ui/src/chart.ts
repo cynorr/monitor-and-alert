@@ -1,5 +1,5 @@
 import { palette } from './palette.js';
-import type { IChartApi, ISeriesApi, IPriceLine, IPanePrimitivePaneView, IPrimitivePaneRenderer, UTCTimestamp, Time, CandlestickData, LineData, AutoscaleInfo } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, IPriceLine, IPanePrimitivePaneView, IPrimitivePaneRenderer, UTCTimestamp, Time, CandlestickData, LineData, AutoscaleInfo, ISeriesMarkersPluginApi, SeriesMarker } from 'lightweight-charts';
 import type * as ChartLibrary from 'lightweight-charts';
 import { $, money, compact, dollarVolText, dayKey, type Row, type Point, type ChartData, type Quote } from './types.js';
 import { BAR_SPACING, VOLUME_PANE_RATIO } from './chart-settings.js';
@@ -69,6 +69,9 @@ export class Panel {
     private redrawDayMarkers?: () => void;
     private linkedPrice?: { series: ISeriesApi<'Candlestick'> | ISeriesApi<'Histogram'>; line: IPriceLine };
     private quotePrice?: { line: IPriceLine; price: number };
+    private readonly indices = new Map<number, number>();
+    private snapshotRevision?: number;
+    private markers?: ISeriesMarkersPluginApi<Time>;
     onHover: (row?: Row, price?: number, paneIndex?: number, time?: number) => void = () => { };
     onSelect: (row: Row) => void = () => { };
     constructor(public id: string, public daily: boolean) {
@@ -116,7 +119,7 @@ export class Panel {
             const candle = param.seriesData.get(this.candles) as CandlestickData | undefined;
             // The library supplies the time; the original row owns turnover and its comparison.
             const time = candle ? Number(candle.time) : undefined;
-            const row = time === this.active?.time ? this.active ?? undefined : this.rows.find(row => row.time === time);
+            const row = this.rowAt(time);
             this.showHover(row);
             // Link the pointer's value, never the candle close or histogram value.
             if (param.sourceEvent) {
@@ -155,7 +158,9 @@ export class Panel {
                 const halfWidth = (side - context.lineWidth) / 2;
                 const height = Math.sqrt(3) * halfWidth;
                 const gap = turnoverPane ? 3 : 12;
+                const visible = scale.getVisibleRange();
                 for (const [day, [first]] of this.days) {
+                    if (visible && (first.time < Number(visible.from) || first.time > Number(visible.to))) continue;
                     const x = scale.timeToCoordinate(first.time as UTCTimestamp);
                     if (x == null || x - side / 2 < 0 || x + side / 2 > mediaSize.width) continue;
                     const anchor = turnoverPane ? baseline : this.candles.priceToCoordinate(Math.min(first.low, first.open, first.close));
@@ -191,6 +196,8 @@ export class Panel {
         this.key = key;
         this.rows = [];
         this.days.clear();
+        this.indices.clear();
+        this.snapshotRevision = undefined;
         this.indicators = {};
         this.active = null;
         this.setQuotePrice();
@@ -199,6 +206,7 @@ export class Panel {
         $(this.id + '-chart').classList.remove('chart-inspecting');
         this.clearLinkedPrice();
         this.chart.clearCrosshairPosition();
+        this.setMarkers([]);
         this.candles.setData([]);
         this.volume.setData([]);
         Object.values(this.lines).forEach(line => line.setData([]));
@@ -208,6 +216,16 @@ export class Panel {
             const node = $(this.id + '-legend').querySelector<HTMLElement>('.' + name)!;
             node.hidden = true;
         }
+    }
+    private rowAt(time?: number) {
+        if (time === undefined) return undefined;
+        if (time === this.active?.time) return this.active;
+        const index = this.indices.get(time);
+        return index === undefined ? undefined : this.rows[index];
+    }
+    setMarkers(markers: SeriesMarker<Time>[]) {
+        if (this.markers) this.markers.setMarkers(markers);
+        else if (markers.length) this.markers = L.createSeriesMarkers(this.candles, markers, { autoScale: false });
     }
     candle(row: Row): CandlestickData { return { time: row.time as UTCTimestamp, open: row.open, high: row.high, low: row.low, close: row.close }; }
     setQuotePrice(quote?: Quote, extendedOnly = false) {
@@ -229,12 +247,18 @@ export class Panel {
         else this.quotePrice = { line: this.candles.createPriceLine(options), price };
     }
     histogram(row: Row) { return row.turnover == null ? { time: row.time as UTCTimestamp } : { time: row.time as UTCTimestamp, value: row.turnover, color: candleColor(row) + '99' }; }
-    render(data: ChartData) {
+    render(data: ChartData, snapshot = false) {
+        if (snapshot) {
+            if (this.snapshotRevision === data.revision) return;
+            this.snapshotRevision = data.revision;
+        }
         const next = data.active;
         const rebuild = data.bars !== undefined || this.active?.time !== next?.time;
         if (data.bars !== undefined) {
             this.rows = data.bars;
             this.indicators = data.indicators ?? {};
+            this.indices.clear();
+            this.rows.forEach((row, index) => this.indices.set(row.time, index));
         }
         this.active = next;
         const latest = next ?? this.rows.at(-1);
@@ -255,10 +279,20 @@ export class Panel {
                 items.push(row);
                 this.days.set(day, items);
             }
-            const replaced = syncSeries(this.candles, rows.map(row => this.candle(row)));
-            syncSeries(this.volume, rows.map(row => this.histogram(row)));
-            for (const [name, line] of Object.entries(this.lines))
-                syncSeries(line, [...(this.indicators[name] ?? []), ...(data.indicator_preview[name] ? [data.indicator_preview[name]] : [])] as LineData[]);
+            const candles = rows.map(row => this.candle(row)), volumes = rows.map(row => this.histogram(row));
+            let replaced = true;
+            if (snapshot) {
+                this.candles.setData(candles);
+                this.volume.setData(volumes);
+            } else {
+                replaced = syncSeries(this.candles, candles);
+                syncSeries(this.volume, volumes);
+            }
+            for (const [name, line] of Object.entries(this.lines)) {
+                const points = [...(this.indicators[name] ?? []), ...(data.indicator_preview[name] ? [data.indicator_preview[name]] : [])] as LineData[];
+                if (snapshot) line.setData(points);
+                else syncSeries(line, points);
+            }
             if (replaced && this.fitted && browsing && timeRange)
                 scale.setVisibleRange(timeRange);
             else if (replaced && this.fitted)
@@ -282,8 +316,7 @@ export class Panel {
         }
         this.dailyView?.update(this.rows, this.active);
         $(this.id + '-empty').hidden = !!latest;
-        const hovered = this.hoveredTime === next?.time ? next : this.rows.find(row => row.time === this.hoveredTime);
-        this.showCandleInfo(hovered ?? latest);
+        this.showCandleInfo(this.rowAt(this.hoveredTime) ?? latest);
         for (const name of Object.keys(this.lines)) {
             const point = data.indicator_preview[name] ?? this.indicators[name]?.at(-1);
             const node = $(this.id + '-legend').querySelector<HTMLElement>('.' + name)!;
@@ -336,8 +369,7 @@ export class Panel {
         this.showHover(row);
     }
     reveal(row: Row) {
-        const index = this.rows.findIndex(r => r.time === row.time);
-        const logical = index >= 0 ? index : this.rows.length;
+        const logical = this.indices.get(row.time) ?? this.rows.length;
         const scale = this.chart.timeScale(), range = scale.getVisibleLogicalRange();
         if (!range || (logical >= range.from && logical <= range.to))
             return;
@@ -345,12 +377,26 @@ export class Panel {
         scale.setVisibleLogicalRange({ from: logical - half, to: logical + half });
     }
 }
-export function linkTradingDay(daily: Panel, intraday: Panel) {
-    let linking = false, selectedTime: number | undefined;
+export function linkTradingDay(daily: Panel, intraday: Panel, onChartSelect?: () => void) {
+    let linking = false, selectedTime: number | undefined, selectedDay: string | undefined;
+    let exactIntraday = false;
     const restored = new Map<Panel, string>();
-    function target(peer: Panel, time: number) {
-        const items = peer.days.get(dayKey(time));
-        return items?.find(item => item.time === selectedTime) ?? items?.[0];
+    function target(peer: Panel, day: string, exact = false) {
+        const items = peer.days.get(day);
+        return items?.find(item => item.time === selectedTime) ?? (exact && !peer.daily ? undefined : items?.[0]);
+    }
+    function select(day: string, time?: number, source?: Panel, exact = false) {
+        selectedDay = day; selectedTime = time;
+        exactIntraday = exact;
+        restored.clear();
+        for (const panel of [daily, intraday]) {
+            $(panel.id + '-panel').dataset.selectedDay = day;
+            const match = target(panel, day, exactIntraday);
+            if (source === panel || match) {
+                if (match && source !== panel) panel.reveal(match);
+                restored.set(panel, panel.key);
+            }
+        }
     }
     for (const [source, peer] of [[daily, intraday], [intraday, daily]]) {
         source.onHover = (row, price, paneIndex = 0, time = row?.time) => {
@@ -358,37 +404,27 @@ export function linkTradingDay(daily: Panel, intraday: Panel) {
                 return;
             linking = true;
             try {
-                const match = time === undefined ? undefined : target(peer, time);
+                const match = time === undefined ? undefined : target(peer, dayKey(time));
                 peer.showLinkedHover(match, price, paneIndex);
             }
             finally {
                 linking = false;
             }
         };
-        source.onSelect = row => {
-            selectedTime = row.time;
-            const day = dayKey(row.time);
-            for (const panel of [daily, intraday]) {
-                $(panel.id + '-panel').dataset.selectedDay = day;
-                restored.set(panel, panel.key);
-            }
-            const match = target(peer, row.time);
-            if (match)
-                peer.reveal(match);
-        };
+        source.onSelect = row => { onChartSelect?.(); select(dayKey(row.time), row.time, source); };
     }
     return {
-        clear() { selectedTime = undefined; restored.clear(); for (const panel of [daily, intraday]) {
+        select(day: string, time?: number, exact = false) { select(day, time, undefined, exact); },
+        clear() { selectedTime = undefined; selectedDay = undefined; restored.clear(); for (const panel of [daily, intraday]) {
             panel.showLinkedHover(); delete $(panel.id + '-panel').dataset.selectedDay;
         } },
         restore() {
-            if (selectedTime === undefined)
+            if (selectedDay === undefined)
                 return;
             for (const panel of [daily, intraday]) {
                 if (restored.get(panel) === panel.key)
                     continue;
-                const items = panel.days.get(dayKey(selectedTime));
-                const match = items?.find(row => row.time === selectedTime) ?? items?.[0];
+                const match = target(panel, selectedDay, exactIntraday);
                 if (match) {
                     panel.reveal(match);
                     restored.set(panel, panel.key);

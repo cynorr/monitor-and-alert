@@ -71,8 +71,7 @@ export function symbolRow(ticker, columns, priceEnd, semantic = false) {
     return { row, cells };
 }
 export function updateSymbolRow(row, symbol, active, state, attention, quoteWarning) {
-    row.classList.toggle('active', active);
-    row.querySelector('.ticker').setAttribute('aria-pressed', String(active));
+    selectSymbolRow(row, active);
     stateAppearance(row, state);
     attentionAppearance(row, symbol, attention);
     setWarning(row.querySelector('.warning-icon'), quoteWarning);
@@ -86,6 +85,32 @@ export function updateSymbolRow(row, symbol, active, state, attention, quoteWarn
         if (cell)
             volumeBadge(cell, value);
     }
+}
+export function selectSymbolRow(row, active) {
+    row.classList.toggle('active', active);
+    row.querySelector('.ticker').setAttribute('aria-pressed', String(active));
+}
+export function detailToggle(button, ticker, expanded, hasDetails) {
+    button.type = 'button';
+    button.className = 'holdings-trades';
+    button.hidden = !hasDetails;
+    button.textContent = expanded ? '▾' : '▸';
+    button.setAttribute('aria-label', `Toggle ${ticker} details`);
+    button.setAttribute('aria-expanded', String(expanded));
+}
+export function detailLabel(label, kind) {
+    label.className = 'holding-detail-label';
+    for (const name of ['outgoing', 'node']) {
+        const branch = document.createElement('span');
+        branch.className = 'holding-detail-' + name;
+        branch.setAttribute('aria-hidden', 'true');
+        label.append(branch);
+    }
+    const value = document.createElement('span');
+    value.dataset.part = 'kind';
+    value.textContent = kind;
+    label.append(value);
+    return value;
 }
 export function adjacentSymbol(symbols, selected, direction) {
     const ordered = Array.from(symbols);

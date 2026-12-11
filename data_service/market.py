@@ -81,8 +81,10 @@ class MarketService:
         self._update_symbols()
 
     def update_holdings(self, symbols):
-        self.holdings_symbols = list(symbols)
-        self._update_symbols()
+        symbols = list(symbols)
+        if symbols != self.holdings_symbols:
+            self.holdings_symbols = symbols
+            self._update_symbols()
 
     def update_quote_symbols(self, symbols):
         self.quote_symbols = list(dict.fromkeys(symbols))

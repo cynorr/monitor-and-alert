@@ -30,7 +30,7 @@ Monitor 只显示 Schwab 原生账户，一个 symbol 一行。持仓、活动 E
 
 ## Scan 与后台数据任务
 
-启动默认Monitor，可用 --mode scan。所有浏览器会话共享Scan/Monitor选择；Longbridge、Schwab与Alert后台持续运行。Scan使用Massive日线，切回Monitor复用行情连接与缓存。Scan Mock只开放Scan；独立模拟器提供SIM标识的只读Monitor双图，不读取真实券商凭证。
+正式服务默认 Monitor，也可用 --mode scan 或 --mode review。所有浏览器共享模式选择。Longbridge、Schwab 和 Alert 后台持续运行，Monitor 复用原有连接与缓存。Scan Mock 只开放 Scan，独立模拟器提供 SIM 标识的双图。
 
 Scan 读取上游 runtime/massive/daily.sqlite3，截至选择日期最近最多1000根日 K，只有closed日图，没有实时active或分钟线。Focus 在Scan中也使用该上游来源；切回Monitor才使用runtime/longbridge/bars.sqlite3与SDK实时candle。两者复用同一Daily图表和计算，不拼接两个供应商的历史。
 
@@ -38,9 +38,13 @@ Massive 数据要求、拆股/整数成交量、来源时段与筛选配置统�
 
 全市场完成日期由上游提交 metadata.completed_date 发布；不从 MAX(ts) 猜测完成状态。页面 Refresh 补齐并打开最新可用日，完成的步骤跳过，也不重算日期下拉框当前选中的旧日。指定日重算只由 CLI 的 scan --date D 执行；不带 --date 的 scan 命令重算本地库最新完成日。GET和图表选择不生成。内置Massive准备成功后自动生成截面；显式外部SQLite入口仍只读，普通 Refresh 仅生成缺失的最新日截面，但即使准备跳过仍清理人工状态并重新分类。日期下拉框仅显示已生成的日期。
 
-正式服务启动触发一次Massive后台准备，依次完成Daily、split、SQLite和features；已有目标日及匹配行情版本的完整产物则跳过。免费Nasdaq目录由独立脚本维护；缺失/损坏或配置错误先于Massive请求失败，保留旧结果并提示。网络获取按数据要求有界重试；本地构建失败直接报错，派生SQLite删除后在下次运行重建。没有定时轮询。手动脚本与页面Refresh复用同一流程，GET、图表和切页不触发下载；同一时刻仅一份准备任务。
+正式服务启动、新成熟交易日和手动 Refresh 共用 Massive 准备入口。Scan 优先，Review 在页间让位并保存续传进度。GET、切图和切模式仅读取。调度与失败语义见 [Massive 数据要求](massive-data.md#成熟日与调度)。
 
-Daily与split统一按最新成熟交易日判断，保留ET18点门槛；周末/休市日不重复获取或构建。获取范围见数据要求。SQLite普通新日直接追加；旧raw或split结果变化则删除后全量重建。构建失败报错并删除不完整库，不做失败回滚。状态统一写runtime/pipeline-status.json；Daily、split、bars、features分别记录当前状态和成功产物。正常时日期下拉即可表示已生成日，不重复显示Ready日期/完成时间；仅未完成、处理中或失败时提示目标日及状态。候选配置/目录修改由CLI主动重算，不做自动版本重算，操作见 [Massive 操作](../README.md#massive-操作)。自动完成只让跟随最新日的页面继续跟随，历史日期保持不变；手动Refresh即使跳过全部步骤，也打开最新可用日。后台忙不阻止展示切换。
+自动完成只更新正在跟随最新日的 Scan 页面，保留历史日期选择。手动 Refresh 打开最新可用日。准备中仍可看现有行情和切换模式。候选配置和目录修改由 CLI 主动重算。详见 [Massive 操作](../README.md#massive-操作)。
+
+## Review
+
+历史成交和 Focus 使用独立复盘名单。Daily 复用 Massive 已发布数据，与下载的盘中周期独立就绪。复盘名单独立于实时订阅、提醒和交易操作。需求、数据范围、搜索与图表见 [Review](review.md)。
 
 ## List、Tag 与 Filter
 

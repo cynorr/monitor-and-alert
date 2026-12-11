@@ -175,7 +175,7 @@ def test_http_ws_snapshot_switch_origin_and_reconnect(tmp_path, cal):
         try:
             async with ClientSession() as client:
                 async with client.get(base + '/') as response:
-                    assert response.status == 200 and '<title>Charts</title>' in await response.text()
+                    assert response.status == 200 and '<title>Torque</title>' in await response.text()
                 async with client.get(base + '/v1/chart?symbol=NO.US') as response:
                     assert response.status == 400
                 async with client.get(base + '/v1/chart?symbol=PAYS.US&timeframe=5m') as response:

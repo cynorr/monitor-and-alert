@@ -36,12 +36,12 @@ button:focus-visible, input:focus-visible, .divider:focus-visible { outline: 2px
 /* Shared panel layout and aligned header boundary. */
 .workspace { height: 100dvh; min-height: 480px; min-width: 1364px; display: grid; grid-template-columns: minmax(320px,1fr) 12px minmax(320px,1fr) 12px 680px; padding: 10px; }
 .chart-panel, .watchlist { min-width: 0; position: relative; display: flex; flex-direction: column; }
-.chart-panel, [data-mode="scan"] .watchlist, [data-mode="monitor"] .list-card {
+.chart-panel, :is([data-mode="scan"], [data-mode="review"]) .watchlist, [data-mode="monitor"] .list-card {
     background: var(--color-white, white); border-radius: 22px; box-shadow: var(--panel-shadow); overflow: hidden;
 }
 .watchlist { min-height: 0; }
 .chart-header, .list-header { display: flex; flex-direction: column; }
-.chart-header, [data-mode="scan"] .list-header { height: var(--header-height); }
+.chart-header, :is([data-mode="scan"], [data-mode="review"]) .list-header { height: var(--header-height); }
 .chart-header { flex: 0 0 var(--header-height); border-bottom: 1px solid var(--border); overflow: hidden; }
 [data-mode="monitor"] .watchlist { gap: 12px; }
 [data-mode="monitor"] .list-main { padding-block-start: 12px; min-height: 92px; }
@@ -407,7 +407,7 @@ button:disabled { cursor: default; opacity: .45; }
 #schwab-arrow { flex: 0 0 calc(var(--list-symbol-indent) - 5px); text-align: center; font-size: 18px; }
 #schwab-holdings:not([hidden]) { padding-bottom: 8px; }
 #schwab-holdings:has(#schwab-content[hidden]) { padding-bottom: 12px; }
-.holdings-grid {
+:is(.holdings-grid, [data-mode="review"] #list-content) {
     --holding-tree-x: calc(var(--list-symbol-indent) + 5px);
     --holding-tree-dash-color: color-mix(in srgb, var(--color-muted) 45%, var(--color-white));
     --holding-dash-stops: var(--holding-tree-dash-color) 0 2px, transparent 2px 3px;
@@ -434,6 +434,10 @@ button:disabled { cursor: default; opacity: .45; }
 }
 .holding-detail-node { position: absolute; z-index: 1; left: calc(var(--holding-tree-x) + 10px); top: 50%; transform: translateY(-50%); width: 5px; height: 5px; border: 1px solid currentColor; border-radius: 50%; color: var(--color-muted); background: var(--color-white); pointer-events: none; }
 .holding-trade:is([data-detail-kind="Sold"], [data-detail-kind="Stop"]) .holding-detail-node { background: currentColor; }
+[data-mode="review"] #list-content [data-field="date"] { padding-inline-end: 12px; }
+[data-mode="review"] #symbols .symbol-row { touch-action: pan-y; }
+[data-review-event] { padding: 2px 0; }
+[data-review-event]:hover { text-decoration: underline; }
 .holding-cancel { width: 14px; height: 14px; vertical-align: middle; background: var(--color-red); color: var(--color-white); }
 .holding-cancel svg { width: 14px; height: 14px; stroke-width: 3; }
 .holding-cancel:hover { background: var(--color-red-strong); }

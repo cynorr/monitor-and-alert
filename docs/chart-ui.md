@@ -35,7 +35,7 @@ Swing scanning prioritizes clear recent setups, especially the latest six months
 
 ### Anchor and linear scale
 
-- Applies to Scan and Monitor Daily only. Intraday retains its existing native autoscale and independent price scaling. All source data, OHLC, indicators and their calculations remain unchanged.
+- Scan, Monitor and Review use the same fixed Daily percentage scale and default candle spacing.
 - The anchor `A` is the median of the latest five **completed** Daily closes, using the available completed records for shorter histories. Even sample counts use the mean of the two middle closes. The active SDK candle and quotes never contribute. No completed records means there is no fixed anchor yet.
 - Place `A` at two-thirds of the main price pane's height measured upward from its bottom, excluding the volume pane and axes. New completed bars or official corrections update the anchor; live active-candle/quote changes, hovering and horizontal panning do not.
 - Use one **linear** price scale. With candle-center spacing `b`, vertical displacement from the anchor is `b × DAILY_PERCENT_BAR_SPACING × 100 × (price / A − 1)`. The first version uses `1% = 1 spacing`: 5px at default spacing. Percentages refer to `A`, not each individual candle's price. Axis labels remain actual prices. The resulting visible interval can extend below zero when zoomed far out; that coordinate space is blank and does not invent negative-price candles.
@@ -106,7 +106,7 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 - Use native horizontal pan/zoom and pane resizing; Daily couples its vertical scale as specified above, while Intraday retains native price scaling. Realtime updates preserve a historical viewport.
 - At a closed boundary, keep the elapsed SDK candle visible and append the next SDK candle when available; official history corrects closed values when it arrives. Refresh keeps existing data until replacement is ready. Routine tail replacement/append uses public series updates without clearing candles, rebuilding all history or resetting the viewport. Daily does not wait for a 5m refresh.
 - Intraday defaults to **1h** for each symbol. A manual choice of **5m, 15m, 30m, or 1h** is remembered per symbol in the current page. It survives ticker and mode switches, trading-day changes, and removal from or return to Focus. Reloading the page returns every symbol to 1h. The 1h control uses New York clock hours within Regular, beginning with 09:30–10:00.
-- Both `↦` buttons mean **Reset view & go to latest**, and each button resets its own chart. Unmodified **R** resets every visible chart, regardless of pointer position: Daily only in Scan, both in Monitor. Ignore repeats, text editing/IME and modified shortcuts. During F preview, R exits preview and resets; releasing F must not restore the old view. No download or date change. Period changes preserve the selected day when available.
+- Both `↦` buttons mean **Reset view & go to latest**, and each button resets its own chart. Unmodified **R** resets every visible chart, regardless of pointer position: Daily only in Scan, both charts in Monitor and Review. Ignore repeats, text editing/IME and modified shortcuts. During F preview, R exits preview and resets; releasing F must not restore the old view. No download or date change. Period changes preserve the selected day when available.
 - Reset changes only its target chart's viewport; it does not select a candle or invoke trading-day linking. A button must leave the peer chart's zoom and position unchanged. In Monitor, the Intraday reset button sits above the ticket's transparent header area so it remains clickable without moving any controls.
 
 ## Linked trading day
@@ -126,7 +126,7 @@ Purpose: compare the amount traded, rather than the number of shares, while pres
 - Keep mode, request_id, source and socket identity checks. Mode/date changes reset chart context; backend run_id changes force full history. Indicators are calculated only in Python; reading or selecting charts does not trigger downloads.
 - Monitor Daily, 5m, 15m and 30m use SDK candles and authoritative closed-history overlay. The backend derives 1h from the same 30m window using the [Longbridge data rules](longbridge-data.md#整点-1h).
 - Insufficient SMA65 history leaves the line absent. Longbridge cache freshness and source boundaries follow [longbridge-data.md](longbridge-data.md).
-- Scan uses completed local Daily bars without an active candle or Intraday data.
+- Scan and Review share completed Massive Daily bars. Review loads the same symbol history as Scan on the latest published day, plus its downloaded Regular Intraday history for the selected period. Coverage and event markers follow [Review](review.md).
 
 ## Alert interaction
 
@@ -136,7 +136,8 @@ Alert 在 Scan/Monitor 的创建、选择、改价、删除与跨图同步只在
 
 - Live Monitor shows a muted Refreshing label while any previously loaded official period awaits a full refresh and keeps charts and live prices visible. Loading lasts until Daily + 5m complete. Ready is yellow while the other official windows are preparing, then blue for three seconds once Daily, 5m, 15m and 30m are complete. Routine closed updates do not restart the timer.
 - Show the app or Longbridge disconnection once at the top right of the Daily header, below the earnings date and reset button. Stack simultaneous Daily warnings in that space. If the fixed header cannot show every reason at once, scroll the warning area within the header. The header rule, OHLC and chart pane stay at their usual positions. Keep the disconnect reason visible through retries until recovery and retain valid charts and quotes. Exhausted history retries and live candle faults use the affected chart's [local warning](ui.md#warning). Clock-aligned 1h uses the 30m source status. Isolated rejected rows and finite positive OHLC range contradictions remain available through diagnostics.
-- Scan uses its local Daily date and preparation status. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
+- Each Review chart shows its loaded dates and local warning independently. The ready chart appears first. See [Review](review.md#名单与图表).
+- Scan uses its local Daily date and preparation status. Scan and Review show a local Daily warning if the shared database cannot be read during rebuild. The stream stays connected and the published revision clears the warning. The date and Refresh controls follow [List UI](ui.md#scan-日期与准备状态).
 
 ## Trade ticket
 

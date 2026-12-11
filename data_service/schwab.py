@@ -5,6 +5,7 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import logging
+import sqlite3
 from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
@@ -106,6 +107,7 @@ class SchwabService:
         self.history_updated_at = None
         self.history_attempt_day = None
         self.history_task = None
+        self.review = None
 
     def portfolio_rows(self, now):
         day = datetime.fromtimestamp(now, ET).date().isoformat()
@@ -181,14 +183,25 @@ class SchwabService:
             raw = await self.runtime.rest.transactions(now - timedelta(days=365), now)
             if len(raw) >= 3000:
                 raise broker.conflict('Transaction history reached the response limit')
-            history = transaction_fills(raw)
         except (broker.BackendError, KeyError, TypeError, ValueError) as error:
             logging.getLogger(__name__).warning('Schwab history read failed: %s', type(error).__name__)
+            if self.review:
+                self.review.archive_failed(error)
             return
         finally:
             # This optional display read must not poison the trading REST health.
             if self.runtime.rest.account_hash:
                 self.runtime.rest.failures.discard(self.runtime.rest.account_path('/transactions'))
+        if self.review:
+            try:
+                self.review.archive(self.runtime.rest.account_hash, raw, now)
+            except (sqlite3.Error, ValueError, ArithmeticError, KeyError, TypeError) as error:
+                self.review.archive_failed(error)
+        try:
+            history = transaction_fills(raw)
+        except (KeyError, TypeError, ValueError, ArithmeticError) as error:
+            logging.getLogger(__name__).warning('Schwab history normalization failed: %s', type(error).__name__)
+            return
         self.history, self.history_ready = history, True
         self.history_updated_at = now.isoformat().replace('+00:00', 'Z')
         changed()

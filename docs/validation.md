@@ -1,5 +1,11 @@
 # 验证记录
 
+## 2026-12-09 · 迁移后 Longbridge、Schwab 与代理
+
+- 本机 macOS 的 Torque 首页和 `/health` 均返回 200，Massive 为 Ready。Longbridge Quote 为 `DISCONNECTED`，历史任务报告 `401003 token expired`。用 SDK 5.0.0 在默认 CN 接入点对当前 Focus 的 APPN.US 做单次只读报价，两个配置账号均返回同一错误。待更新两个 Access Token 后验证行情恢复。
+- 直连、Clash SOCKS5 `7898` 和 HTTP CONNECT `7899` 均收到 Longbridge CN/Global 的 HTTPS 和 Quote 网关响应，以及 Schwab API 的 HTTPS 响应。代理路径测试未携带凭证。
+- 运行中的 `/v1/schwab` 显示认证 `valid`、REST 和 Streaming 均为 `connected`，账户与订单快照于北京时间 22:17:59 刷新。券商验证仅覆盖只读连接和快照，未提交、修改或撤销订单。
+
 ## 2026-12-07 · Torque 名称与图标
 
 - macOS 本机服务从 `/Users/cyno/torque` 启动。健康接口返回 `running`，真实 Longbridge Quote 状态为 `CONNECTED`，并收到报价推送。
@@ -722,3 +728,48 @@ TypeScript 构建、23 项交易前端定向用例和 `git diff --check` 通过�
 - 真实页面核对：轨道宽 271.59375px，左端 598.40625px、右端 870px；Ask、总额、Buy/Sell 左端均相同，Send 胶囊右端与轨道相同。浏览/激活四行矩形完全一致；Ask/spread/Bid 两侧间隔均 8px，22px 的价差双行位于 26px 报价高度内。刻度从 0 至实际 maximum，自适应显示不重叠数字。Buy Stop 和 Buy Market 的上半部均可直接点击。卡片内 title 数量为零，console 无 error/warn。
 - 浏览器拖价核对误命中了相邻 SKYA Alert；随后依据本机 SQLite WAL 中的原记录，完整恢复为 2.97、triggered、generation=2 及原 updated_at/expires_at。服务按原命令重启，GET /health 与 GET /v1/alerts 已核对恢复后的真实状态。未改 Alert 实现；未继续在真实提醒相邻处拖价，双图/Auto 的规则由上述定向用例验证。
 - 最终效果截图：`/Users/cyno/.codex/visualizations/2026/10/26/01a17832-a589-7120-8e1f-ffe5c161d0de/trade-card-polish.png`。Accepted 与故障反馈通过替身和可控时钟验证，未用真实交易验证。
+
+
+## 2026-12-10 Review
+
+本机 macOS、Python 3.13 和内置浏览器。使用真实 Massive、Schwab 只读响应、既有 Focus 快照及独立临时运行目录。
+
+- Massive 的 AAPL 样本覆盖 2026-11-27 至 2026-12-08。核对 Daily、5m、15m、30m、整点 1h 分别为 8、588、196、98、53 根，半日市最后一根 5m 从 12:55 ET 开始。另验证 2024-12-10 的套餐边界和 CRCL 上市前空区间。成熟日核对 21:00 切换及周末沿用上个交易日。
+- Schwab 真实响应归档 158 条标记，对应 55 只股票。以 Orders 执行时间核对后使用 Transactions 的 `time`，156 条归档落在 Regular。Focus 从真实工作区得到 147 只股票。验证未提交券商交易操作。
+- 用真实数据验证 HTTP 和 WebSocket 的完整范围与版本命中。浏览器验证成交和 Focus 明细定位、tab 恢复选中和展开、盘中周期切换、搜索确认加入 Unclassified 及 Scan 共用名单导航。临时服务和数据库已清理。
+- `npm run build --prefix ui`、76 项前端用例、102 项后端定向用例和 `git diff --check` 通过。行情验证使用抽样区间，未覆盖全名单首次回填及正式服务的跨日持续运行。
+
+
+## 2026-12-10 Review 共用日线
+
+本机 macOS，以运行中的真实行情库和临时 Review SQLite 副本验证。Scan 发布完成日为 2026-12-09。
+
+- AAPL 尚无盘中覆盖时，首个 Review 图表响应已包含 606 根 Daily，范围为 2024-07-12 至 2026-12-09。AMC 的 Daily 从旧库的 24 根恢复为与 Scan 一致的 606 根。两股日线及指标逐项一致。
+- 在临时 Review 副本中，启动清除了已停用的派生日线，原始 5m、派生盘中数据和成交标记的条数一致。切换盘中周期时 WebSocket 复用已缓存的 Daily。
+- 浏览器确认 AAPL 日图在盘中未覆盖时可见。按住 F 绘图改变，释放后恢复至按键前的绘图。TypeScript 构建、76 项 UI 用例和 18 项后端定向用例通过。正式进程继续运行，临时验证服务已停止。
+
+
+## 2026-12-10 Review 盘中分页范围
+
+本机 macOS，实测 Massive Basic 的 AAPL 未复权 5m，范围为 2026-06-09 至 2026-12-09。请求按分钟错开正式进程，结果写入临时 Review SQLite。
+
+- 旧运行库已有 63 个 symbol 的覆盖区间，每段均为 34 个自然日。
+- 官方接口首个响应扫描 50,000 根底层分钟数据，包含 59 个 Regular 交易日并返回续页。三页完成后，应用写入 128 个 Regular 交易日、9,948 根原始 5m 和 893 根整点 1h。日图仍使用与 Scan 一致的 606 根已发布 Daily。
+- 本轮覆盖单股长区间分页、收盘过滤和复用旧覆盖。验证库已清理。正式多股回填由正常运行的后台任务执行。
+
+
+## 2026-12-10 Review 完整缺口取数
+
+本机 macOS，使用真实 Massive Basic 和临时 Review SQLite。AAPL 首次查询直接提交 2024-12-10 至 2026-12-09 的完整缺口。8 次请求覆盖 501 个 Regular 交易日，保存 38,898 根原始 5m。前七页均达到 50,000 根底层聚合上限，末页取回剩余 39,209 根底层聚合。
+
+用正式库副本核对已有覆盖。选定股票已保存尾部 23 个交易日，调度一次提交连续缺失的 478 个交易日。Python 编译与 diff 检查通过。
+
+## 2026-12-11 Review 分页续传与独立图表
+
+本机 macOS、Python 3.13、内置浏览器和独立临时运行目录。只读使用正式 Daily、拆股和成交归档。正式服务继续运行。
+
+- Massive Basic 实测 AAPL 2026-08-26 至 2026-12-10 的 75 个交易日。首个进程拉满 50,000 个底层分钟聚合，提交 4,602 根原始 5m 和游标。另一个进程只发续页请求，取回剩余 13,995 个底层聚合，完成 5,814 根原始 5m 和同量复权 5m，另生成 1,938 根 15m、969 根 30m、522 根 1h。
+- 另用同一真实样本检查 Massive 拒绝游标的路径。收到 HTTP 400 后按最后已保存的 5m 时间以 `limit=50000` 重叠请求，最终 5,814 根原始记录与直接续页结果完全一致。
+- 本机 WebSocket 分别收到 607 根 Daily 和 5,814 根 5m。日线与共用读入口逐项一致，版本命中后只发新周期。临时日线文件路径不可读时，已接入的 Scan 和 Review 都在原连接上取得错误状态与恢复数据，Review 盘中图可独立到达。临时 Review 库关闭时，后台错误被隔离，Scan 日图可读。
+- 内置浏览器用真实成交确认盘中等待时可先显示 Daily 并选成交日。切换周期且盘中补齐后，同一成交日仍处于联动状态。Page Down、方向键和周期切换正常，浏览器无控制台错误。
+- TypeScript 构建、76 项前端用例和 94 项后端定向用例通过。另有 4 项旧名单断言在仓库基线同样失败。本轮验证集中在单股跨进程续传、图表和名单，未覆盖正式服务跨日运行。

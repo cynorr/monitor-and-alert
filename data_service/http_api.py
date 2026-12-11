@@ -42,10 +42,13 @@ def create_app(service, cors_origin=None):
         query = {k: request.query.getall(k) for k in request.query}
         return web.json_response(await service.api(request.path, query), dumps=lambda v: json.dumps(v, allow_nan=False))
 
-    async def list_action(request):
+    def check_origin(request):
         origin = request.headers.get('Origin')
         if origin and origin != cors_origin and urlsplit(origin).netloc != request.host:
             raise web.HTTPForbidden(text='Origin not allowed')
+
+    async def list_action(request):
+        check_origin(request)
         if request.content_type != 'application/json':
             raise web.HTTPUnsupportedMediaType()
         payload = await request.json()
@@ -56,33 +59,85 @@ def create_app(service, cors_origin=None):
         return web.json_response(result)
 
     async def socket(request):
-        origin = request.headers.get('Origin')
-        if origin and origin != cors_origin and urlsplit(origin).netloc != request.host:
-            raise web.HTTPForbidden(text='Origin not allowed')
+        check_origin(request)
         # Local-only stream: avoid aiohttp detached compression tasks on disconnect.
         ws = web.WebSocketResponse(heartbeat=10, max_msg_size=8192, compress=False)
         await ws.prepare(request)
         sockets.add(ws)
         symbol, tf = service.focus
+        if service.mode == 'review':
+            symbol = ''
         source = 'watchlist'
         request_id = 0
         revisions = {}
-        context = service.run_id
+        context = service.review.session if service.mode == 'review' else service.run_id
         alert_changed = asyncio.Event()
         alert_engine = getattr(service, 'alerts', None)
         if alert_engine:
             alert_engine.watchers.add(alert_changed)
+
+        review_loads = {}
+
+        def cancel_review_loads():
+            for _, task in review_loads.values():
+                task.cancel()
+            review_loads.clear()
+
+        async def review_message(review, selection, period, revision):
+            selected, timeframe, selected_id = selection
+            part = await review.chart(selected, period, revision)
+            message = {'type': 'view', 'request_id': selected_id,
+                       **review.view_payload(selected, timeframe, {period: part})}
+            return await asyncio.to_thread(json.dumps, message, allow_nan=False)
 
         async def publish():
             nonlocal revisions, context
             last_board = 0
             last_alerts = None
             last_additional = None
+            last_review_board = last_review_selection = None
             try:
                 while not ws.closed:
                     alert_changed.clear()
-                    if context != service.run_id:
-                        context, revisions = service.run_id, {}
+                    current_context = service.review.session if service.mode == 'review' else service.run_id
+                    if context != current_context:
+                        context = current_context
+                        if service.mode != 'review' or source != 'review':
+                            revisions = {}
+                        last_review_board = last_review_selection = None
+                        cancel_review_loads()
+                    if service.mode == 'review':
+                        review = service.review
+                        now = asyncio.get_running_loop().time()
+                        board_revision = review.revision, review.daily.revision
+                        if last_review_board != board_revision:
+                            last_review_board, last_board = board_revision, now
+                            await ws.send_json({'type': 'list', **service.list_state()})
+                        elif now - last_board >= 5:
+                            await ws.send_json({'type': 'ping'})
+                            last_board = now
+                        selection = symbol, tf, request_id
+                        if selection != last_review_selection:
+                            cancel_review_loads()
+                            last_review_selection = selection
+                        if service.mode == 'review' and source == 'review' and symbol in review.symbols:
+                            for period, revision in review.chart_versions(symbol, tf).items():
+                                if service.mode != 'review' or selection != (symbol, tf, request_id):
+                                    break
+                                if revisions.get(period) == revision:
+                                    continue
+                                pending = review_loads.get(period)
+                                if pending is None or pending[0] != revision:
+                                    if pending is not None:
+                                        pending[1].cancel()
+                                    task = asyncio.create_task(review_message(review, selection, period, revision))
+                                    review_loads[period] = revision, task
+                                elif pending[1].done():
+                                    review_loads.pop(period)
+                                    revisions[period] = revision
+                                    await ws.send_str(pending[1].result())
+                        await asyncio.sleep(.2)
+                        continue
                     if asyncio.get_running_loop().time() - last_board >= 1:
                         await ws.send_json({'type': 'list', **service.list_state()})
                         last_board = asyncio.get_running_loop().time()
@@ -92,7 +147,7 @@ def create_app(service, cors_origin=None):
                         if signature != last_alerts:
                             await ws.send_json({'type': 'alerts', **alerts})
                             last_alerts = signature
-                    if symbol in service.symbols:
+                    if source != 'review' and symbol in service.symbols:
                         if service.mode == 'monitor' and getattr(service, 'schwab', None):
                             await ws.send_json({'type': 'schwab_quote', 'symbol': symbol, 'request_id': request_id,
                                                 'mode': service.mode, 'source': source, 'quote': service.schwab.quote(symbol)})
@@ -119,6 +174,8 @@ def create_app(service, cors_origin=None):
             except Exception:
                 log.exception('Chart stream failed')
                 await ws.close(code=1011)
+            finally:
+                cancel_review_loads()
 
         sender = asyncio.create_task(publish())
         try:
@@ -130,14 +187,15 @@ def create_app(service, cors_origin=None):
                             raise ValueError('Expected select message')
                         new_symbol, new_tf = payload['symbol'], payload['timeframe']
                         new_source = payload.get('source', 'watchlist')
-                        if new_source not in ('watchlist', 'holdings'):
+                        if new_source not in ('watchlist', 'holdings', 'review') or (new_source == 'review') != (service.mode == 'review'):
                             raise ValueError('Unknown selection source')
-                        if payload.get('mode') and payload['mode'] != (service.mode if service.mode in ('scan', 'monitor') else 'monitor'):
+                        if payload.get('mode') and payload['mode'] != ('monitor' if service.mode == 'simulation' else service.mode):
                             raise ValueError('Selection belongs to a previous mode')
                         new_id = int(payload['request_id'])
                         service.select(new_symbol, new_tf, source=new_source)
                         symbol, tf, source, request_id = new_symbol, new_tf, new_source, new_id
-                        revisions = {}
+                        cached = payload.get('revisions', {})
+                        revisions = cached if source == 'review' and isinstance(cached, dict) else {}
                     except (ValueError, TypeError, KeyError, AttributeError) as exc:
                         await ws.send_json({'type': 'error', 'error': str(exc)})
                 elif msg.type == WSMsgType.ERROR:
@@ -195,7 +253,7 @@ def create_app(service, cors_origin=None):
     app.router.add_delete('/v1/trade/orders/{order_id}', trade_request)
     app.router.add_get('/v1/stream', socket)
     app.router.add_post('/v1/list', list_action)
-    app.router.add_post('/v1/{action:mode|scan|preferences|alerts|additional-info}', list_action)
+    app.router.add_post('/v1/{action:mode|scan|preferences|alerts|additional-info|review}', list_action)
     app.router.add_get('/v1/{resource}', api)
     app.router.add_get('/health', api)
     app.router.add_get('/', index)

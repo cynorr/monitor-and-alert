@@ -89,7 +89,7 @@ export class AlertChart {
                 }
             }, true);
     }
-    rows() { return this.controller.value?.alerts.filter(alert => alert.symbol === this.controller.symbol()) ?? []; }
+    rows() { return this.controller.active() ? this.controller.value?.alerts.filter(alert => alert.symbol === this.controller.symbol()) ?? [] : []; }
     cents(alert) { return this.controller.preview?.id === alert.id ? this.controller.preview.cents : alert.price_cents; }
     coordinate(alert) { return this.panel.candles.priceToCoordinate(this.cents(alert) / 100); }
     hits(y) { return this.rows().filter(alert => nearPriceLine(this.coordinate(alert), y)); }
@@ -117,7 +117,7 @@ export class AlertChart {
     }
     stop(event) { event.preventDefault(); event.stopImmediatePropagation(); this.suppressed = true; }
     down(event) {
-        if (event.button !== 0 || !this.controller.symbol())
+        if (!this.controller.active() || event.button !== 0 || !this.controller.symbol())
             return;
         const point = panePoint(this.panel, event);
         if (!point)
@@ -156,6 +156,8 @@ export class AlertChart {
         host.setPointerCapture(event.pointerId);
     }
     move(event) {
+        if (!this.controller.active())
+            return;
         if (!this.drag) {
             if (this.controls.contains(event.target))
                 return;
@@ -187,7 +189,7 @@ export class AlertChart {
         this.controller.redraw();
     }
     cancel() { if (this.drag)
-        this.controller.preview = undefined; this.drag = undefined; this.hovered = ''; this.controller.redraw(); }
+        this.controller.preview = undefined; this.drag = undefined; this.hovered = ''; this.suppressed = false; this.controller.redraw(); }
 }
 export class AlertController {
     symbol;
@@ -206,7 +208,7 @@ export class AlertController {
         this.changed = changed;
         this.layers = panels.map(panel => new AlertChart(panel, this));
         document.addEventListener('keydown', event => {
-            if (event.target.closest('input,textarea,select,[contenteditable]'))
+            if (!this.active() || event.target.closest('input,textarea,select,[contenteditable]'))
                 return;
             if (event.key === 'Escape') {
                 this.layers.forEach(layer => layer.cancel());
@@ -221,6 +223,7 @@ export class AlertController {
             }
         }, true);
     }
+    active() { return this.mode() !== 'review'; }
     update(value) {
         this.value = value;
         if (!value.alerts.some(alert => alert.id === this.selected))
@@ -233,6 +236,8 @@ export class AlertController {
     changeSymbol() { this.layers.forEach(layer => layer.cancel()); this.choose(''); this.error = ''; this.render(); }
     redraw() { this.layers.forEach(layer => layer.primitive.requestUpdate()); }
     async mutate(payload) {
+        if (!this.active())
+            return false;
         try {
             const value = await post('alerts', payload);
             this.update(value);
@@ -269,8 +274,8 @@ export class AlertController {
         }
     }
     render() {
-        warningCapsule($('alert-trigger-warning'), this.value?.error ? 'Alert trigger could not be saved' : '');
-        warningCapsule($('alert-sound-warning'), this.value?.sound.error ? 'Alert sound unavailable' : '');
-        warningCapsule($('alert-action-error'), this.error);
+        warningCapsule($('alert-trigger-warning'), this.active() && this.value?.error ? 'Alert trigger could not be saved' : '');
+        warningCapsule($('alert-sound-warning'), this.active() && this.value?.sound.error ? 'Alert sound unavailable' : '');
+        warningCapsule($('alert-action-error'), this.active() ? this.error : '');
     }
 }

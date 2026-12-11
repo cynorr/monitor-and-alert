@@ -1,5 +1,5 @@
 import { $, money } from './types.js';
-import { adjacentSymbol, extendedPercentText, listCells, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow, type ListColumn } from './symbol-row.js';
+import { adjacentSymbol, detailLabel, detailToggle, extendedPercentText, listCells, listHeader, listMinimumWidth, revealSymbolRow, setListColumns, symbolRow, updateSymbolRow, type ListColumn } from './symbol-row.js';
 import { attentionState, autoAlertButton } from './attention.js';
 import { compareRank, type IntradayState } from './intraday-state.js';
 import { numeric, openPercent, entryAmount, holdingTag, holdingDetails, type SchwabState, type AccountRow, type Position, type HoldingDetail } from './schwab-data.js';
@@ -184,11 +184,7 @@ export class SchwabHoldings {
             this.showFields(cells);
             entry = { row, cells };
             this.details.set(key, entry);
-            const label = cells.symbol; label.className = 'holding-detail-label';
-            const stem = document.createElement('span'); stem.className = 'holding-detail-outgoing'; stem.setAttribute('aria-hidden', 'true');
-            const node = document.createElement('span'); node.className = 'holding-detail-node'; node.setAttribute('aria-hidden', 'true');
-            const kind = document.createElement('span'); kind.dataset.part = 'kind';
-            label.append(stem, node, kind);
+            detailLabel(cells.symbol, '');
             for (const [part, field] of Object.entries(detailFields)) cells[field].dataset.part = part;
             const cancel = document.createElement('button'); cancel.className = 'icon-button holding-cancel'; cancel.type = 'button';
             cancel.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -244,7 +240,7 @@ export class SchwabHoldings {
             row.dataset.holdingKind = item.kind;
             row.classList.toggle('holding-closed', item.kind === 'sold');
             const toggle = cells.symbol.querySelector<HTMLButtonElement>('.holdings-trades')!;
-            toggle.hidden = !detail.length; toggle.textContent = this.expanded.has(item.symbol) ? '▾' : '▸'; toggle.setAttribute('aria-label', `Toggle ${item.ticker} details`); toggle.setAttribute('aria-expanded', String(this.expanded.has(item.symbol)));
+            detailToggle(toggle, item.ticker, this.expanded.has(item.symbol), !!detail.length);
             const tag = row.querySelector<HTMLElement>('.holding-tag')!, nextTag = holdingTag(item);
             if (tag.textContent !== nextTag) tag.textContent = nextTag;
             tag.hidden = !nextTag;

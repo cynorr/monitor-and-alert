@@ -4,9 +4,10 @@
 
 - 盘中状态另读 [Intraday State](../../docs/intraday-state.md)，`intraday-state.ts`仅负责格式化、Badge及服务端离散rank比较；In Play复用section，不改真实归属，重排保留节点/选择/焦点/滚动。Focus、Entry 与真实余仓复用同一套盘中字段格式，清仓尾部保持灰色。
 - `list.ts`：名单行、section、选择、拖拽及只读 Tag 图标。 `scan.ts`：Scan 的临时 Tag/Filter、日期与定义编辑。 `board.ts`：分组、列定义、角标及显示格式。 `tags.ts`：Tag 定义保存与草稿比较。 `tag-appearance.ts`：外观默认值、图案与共用 SVG。
+- Review 需求见 [Review](../../docs/review.md)。`list-controls.ts` 维护共用分组导航、键盘选股、翻组、Section 与搜索候选。`review.ts` 管名单和 tab 状态，`review-charts.ts` 按周期独立合并图表、状态、事件标记与视口。Daily 的百分比比例与 F 统一由 `daily-chart-view.ts` 管理。
 - `layout.ts` 负责图表等宽分配与唯一图表组/List 分隔条。`main.ts` 负责模式和图表选择来源、页面内按 symbol 记忆的 [Intraday 周期](../../docs/chart-ui.md#mouse-zoom-and-periods)、R 重置可见图、按住 D 的价格区标记和共用名单悬停开关。样式在 `../public/style.css`，静态结构在 `../public/index.html`。
 - `additional-info.ts`：独立信息身份校验、分类显示精简、可空格式化及纽约自然日财报文案；原始分类保留在数据契约中，数据和文案见 [Additional Info](../../docs/additional-info.md)，财报配色见 [Chart UI](../../docs/chart-ui.md#headers-and-information)，不改变bar revision或Ready。
-- 前端美元金额、MDV20 和 Dollar Vol 复用 `types.ts` 的格式化函数，精度和范围见 [UI](../../docs/ui.md#金额格式)。
+- 前端美元金额、MDV20 和 Dollar Vol 复用 `types.ts` 的格式化函数，精度和范围见 [UI](../../docs/ui.md#金额格式)。三种模式都校验 WebSocket 的选择身份，Review 按历史版本接收完整周期。
 - `chart.ts`：共用图表、十字线、成交额、交易日联动和 Intraday 首根 K 线标记。标记使用公开 pane primitive，以已加载 K 线判定最近交易日，规则见 [Linked trading day](../../docs/chart-ui.md#linked-trading-day)。`daily-chart-view.ts`：Daily 坐标策略、等比缩放、F 价格预览和裁切 primitive，唯一需求见 [Daily setup scale](../../docs/chart-ui.md#daily-setup-scale)。`chart-settings.ts` 维护统一图形参数，修改后构建并刷新页面。
 - 图表调整首先遵守 [Chart 首要开发准则](../../docs/chart-ui.md#implementation-principle)，优先内置参数和公开 API，保持 vendor 源码原样。
 - 名单归属、自动标签、Hidden 期限由后端计算；财报Earnings与形态负面Tag共用分类和Filters，优先级见List设计；自动 Excluded 仅当天候选可见，成员新出现只显示 NEW 标记。Filter、格式化和拖拽显示不能扩大行情订阅，也不能改变底层增长数值或计算口径。
@@ -23,6 +24,6 @@
 
 - `symbol-row.ts` 维护共用 Grid 表头、Symbol 主行、盘中字段、自然测宽和基础选股导航。行壳统一悬停、选中、价格左端和末位按钮几何，命名列界控制价格区右端。最新提醒复用 `attention.ts`，规则见 [Symbol 模板](../../docs/ui.md#symbol-row-template)。共享色值由 `palette.ts` 提供。实时状态决定价格底色与文字，未读决定边缘波浪。Focus 与 Holdings 复用静音铃铛和 M 操作。
 
-- Schwab账户与交易规范见 [docs/schwab.md](../../docs/schwab.md)。`schwab-data.ts` 维护原生响应、后端 FIFO/Days/Sold 字段、单一主行标记和 Entry/Stop 明细投影，不在前端重算历史归属。`schwab-holdings.ts` 提供动态列、排序、展开树和 Total，使用同一个 Grid 的列轨道和自然宽度。`trade.ts` 管独立策略胶囊、买卖共用的整股档位与比例预设、EMA 周期、原生 Stop 编辑和共用 Send，行情公式只消费服务端图表参考。`trade-lines.ts` 用公开图表 API 绘制双图交易线，`price-lines.ts` 与 Alert 共用坐标、命中和绘制。产品模式只有 Scan 和 Monitor，维持 request_id/source/socket 检查。金融写请求保留专用错误语义与单次发送。
+- Schwab账户与交易规范见 [docs/schwab.md](../../docs/schwab.md)。`schwab-data.ts` 维护原生响应、后端 FIFO/Days/Sold 字段、单一主行标记和 Entry/Stop 明细投影，不在前端重算历史归属。`schwab-holdings.ts` 提供动态列、排序、展开树和 Total，使用同一个 Grid 的列轨道和自然宽度。`trade.ts` 管独立策略胶囊、买卖共用的整股档位与比例预设、EMA 周期、原生 Stop 编辑和共用 Send，行情公式只消费服务端图表参考。`trade-lines.ts` 用公开图表 API 绘制双图交易线，`price-lines.ts` 与 Alert 共用坐标、命中和绘制。交易区只在 Monitor 提供。金融写请求保留专用错误语义与单次发送。
 
 - 全局Scan基础门槛只维护于`config/scan.json`，MDV20共用turnover中位数算子；Tag不含Market基础条件。后端凭证统一使用本机`config/credentials.json`，不进入Git或UI。小型展示阈值就近维护为前端常量；规则和职责见对应唯一文档。

@@ -80,8 +80,7 @@ export function symbolRow<Field extends string>(ticker: string, columns: readonl
 }
 
 export function updateSymbolRow(row: HTMLElement, symbol: string, active: boolean, state: SymbolState | undefined, attention: Attention, quoteWarning?: string) {
-    row.classList.toggle('active', active);
-    row.querySelector('.ticker')!.setAttribute('aria-pressed', String(active));
+    selectSymbolRow(row, active);
     stateAppearance(row, state);
     attentionAppearance(row, symbol, attention);
     setWarning(row.querySelector<HTMLButtonElement>('.warning-icon')!, quoteWarning);
@@ -94,6 +93,35 @@ export function updateSymbolRow(row: HTMLElement, symbol: string, active: boolea
         const cell = row.querySelector<HTMLElement>(`[data-field="${field}"]`);
         if (cell) volumeBadge(cell, value);
     }
+}
+
+export function selectSymbolRow(row: HTMLElement, active: boolean) {
+    row.classList.toggle('active', active);
+    row.querySelector('.ticker')!.setAttribute('aria-pressed', String(active));
+}
+
+export function detailToggle(button: HTMLButtonElement, ticker: string, expanded: boolean, hasDetails: boolean) {
+    button.type = 'button';
+    button.className = 'holdings-trades';
+    button.hidden = !hasDetails;
+    button.textContent = expanded ? '▾' : '▸';
+    button.setAttribute('aria-label', `Toggle ${ticker} details`);
+    button.setAttribute('aria-expanded', String(expanded));
+}
+
+export function detailLabel(label: HTMLElement, kind: string) {
+    label.className = 'holding-detail-label';
+    for (const name of ['outgoing', 'node']) {
+        const branch = document.createElement('span');
+        branch.className = 'holding-detail-' + name;
+        branch.setAttribute('aria-hidden', 'true');
+        label.append(branch);
+    }
+    const value = document.createElement('span');
+    value.dataset.part = 'kind';
+    value.textContent = kind;
+    label.append(value);
+    return value;
 }
 
 export function adjacentSymbol(symbols: Iterable<string>, selected: string, direction: number): string | undefined {

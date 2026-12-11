@@ -4,7 +4,7 @@
 
 ## 范围与模式
 
-现有模式为 Scan / Monitor，两者互斥、所有客户端共享选择。Scan 使用Massive日线筛选；Monitor 使用Longbridge Daily/Intraday、Focus、Schwab持仓与交易区。账户、订单、历史和行情在两种模式持续后台运行，持仓风险身份始终来自Schwab真实余仓。
+三个模式对所有客户端共享。Monitor 展示 Schwab 持仓和交易区。账户、订单、历史和行情持续后台运行，持仓风险身份来自 Schwab 真实余仓。Review 的历史标记范围与归档规则见 [Review](review.md)。
 
 正式服务启动即运行一份Schwab Runtime，与Longbridge同属现有Python进程。Scan Mock只开放Scan；模拟器和 --symbols 会话不读取Schwab凭证、不开放交易，Monitor双图仍可只读使用。正常入口：
 
@@ -54,11 +54,11 @@ Holdings 与模式按钮、ET 和 Search 位于 Monitor 上卡，Focus 位于下
 
 ## 历史范围与成交链
 
-只接受正常多头股票/ETF买卖：assetType=EQUITY、有 orderId，Transactions 为 TRADE/VALID，正数 OPENING 为买入、负数 CLOSING 为卖出。期权腿、卖空/回补、无 orderId 的记录直接跳过，不用 activityId 补造订单，不猜配、不引入对账或特殊操作恢复框架。有 orderId 的重复 Transactions 记录仍用其原生 activityId 去重。
+Monitor 持仓历史只接受正常多头股票和 ETF 买卖。字段为 assetType=EQUITY、有 orderId，Transactions 为 TRADE/VALID，正数 OPENING 为买入、负数 CLOSING 为卖出。期权腿、卖空/回补、无 orderId 的记录直接跳过，不用 activityId 补造订单，不猜配、不引入对账或特殊操作恢复框架。有 orderId 的重复 Transactions 记录仍用其原生 activityId 去重。
 
-Transactions 主动读取最近365天，启动和纽约跨日各读一次，复用原认证及 GET；记录仅在内存，重启从券商重建，不落盘。达到接口3000条上限时不把截断响应当完整历史。读取失败保留成功历史；历史读取错误不污染交易 REST 健康或阻塞当前持仓。
+Transactions 在启动和纽约跨日读取最近 365 天，复用原认证和 GET。Monitor 的归一成交与 FIFO 常驻内存，重启后从券商重建。成功响应同时供 Review 归档标记。达到 3000 条上限视为截断，保留上次成功历史。历史读取错误独立于交易 REST 健康与当前持仓。
 
-成交日期使用交易发生时间转纽约日期，不用订单创建、改单或结算日。每个日期只有一个来源：
+Transaction 成交时间优先取 `time`，缺失时取 `tradeDate`，日期按纽约时区。Monitor 历史按交易日选择一个来源。
 
 - 今天之前的成交只使用 Transactions，同一 orderId 的股票成交汇总数量、金额与实际成交时间。
 - 今天的成交只使用现有 Orders 中完全成交且带 executions 的 BUY/SELL；当前只支持原59天创建订单的查询范围，不增加部分成交或跨日分批成交处理。

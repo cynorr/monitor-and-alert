@@ -1,10 +1,10 @@
 # UI layout and interactions
 
-Updated: 2026-12-07. This file is the UI entry point and the only current specification for shared layout, List UI and Logo / Icon. General Chart and Holdings details are maintained only in [chart-ui.md](chart-ui.md) and [schwab.md](schwab.md). Alert interactions and lifecycle are maintained only in [alert.md](alert.md). The product UI is English only. List lifecycle and classification rules are maintained in [list-design.md](list-design.md); backend behavior is maintained in [behavior.md](behavior.md), with Holdings data requirements in [schwab.md](schwab.md).
+Updated 2026-12-10. This file is the UI entry point and the only current specification for shared layout, List UI and Logo / Icon. General Chart and Holdings details are maintained only in [chart-ui.md](chart-ui.md) and [schwab.md](schwab.md). Alert interactions and lifecycle are maintained only in [alert.md](alert.md). The product UI is English only. List lifecycle and classification rules are maintained in [list-design.md](list-design.md); backend behavior is maintained in [behavior.md](behavior.md), with Holdings data requirements in [schwab.md](schwab.md).
 
 ## Layout
 
-- Monitor has Daily, Intraday and List panels; Scan has Daily and List. Panel width rules are defined once in **List UI / 宽度与视觉** below.
+- Monitor and Review have Daily, Intraday and List panels. Scan has Daily and List. Panel width rules are defined once in **List UI / 宽度与视觉** below.
 - The workspace has chart-owned headers. Browser and Dock branding follow [Logo / Icon](#品牌与平台实现). Chart headers follow [Chart UI](chart-ui.md#headers-and-information).
 - White floating cards with generous corners on a neutral background. Black header/column rules and divider handles; internal chart panes follow [Chart UI](chart-ui.md#colors-margins-and-reference-lines).
 - Search, period selector, price-session labels and resize handles use pills.
@@ -156,14 +156,14 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 
 ## List UI
 
-本章是唯一当前 List UI 规范，覆盖 Scan、Monitor 的观察名单；独立持仓表只在 [Schwab 持仓 UI](schwab.md) 维护。名单分类与生命周期见 [list-design.md](list-design.md)，导航、移动、搜索和操作反馈只在 [List 交互](list-interactions.md) 维护；显示、筛选和格式化不改变名单归属或行情订阅。
+本章是唯一当前 List UI 规范，覆盖 Scan、Monitor 和 Review 的名单；独立持仓表只在 [Schwab 持仓 UI](schwab.md) 维护。名单分类与生命周期见 [list-design.md](list-design.md)，导航、移动、搜索和操作反馈只在 [List 交互](list-interactions.md) 维护；显示、筛选和格式化不改变名单归属或行情订阅。
 
 ### 宽度与视觉
 
 - 扣除工作区内边距和间距后，List 默认占可用面板宽度 **32%**，最小 **680px**；其余空间由当前可见图表等分，一个图占满、多个图始终等宽。每个图至少 **320px**；Monitor 的 Intraday 票据需要 540px，因此双图均至少 540px。分配函数按图表数量和各组件最小宽度计算，不为模式维护不同分配算法。数值统一维护在 `layout.ts`。
 - 图表之间保留 12px 间距，图表组与 List 之间共用一个 12px 分隔条。拖动时各图等宽，名单弹性列压缩到列定义允许的最小宽度。打开页面、切模式或双击分隔条恢复默认比例。当前可见列及 Holdings 的自然内容共同约束最小宽度。低于整体工作区的最小宽度时工作区维持其最小尺寸，名单数据区域平铺。
-- Scan 头部与左图分界等高，高度见 [Chart UI](chart-ui.md#headers-and-information)。Monitor 的头部按内容高度排布。Scan／Monitor 按钮等宽，与 ET 同行，Search 保持整行。观察名单列头固定在自身纵向滚动区顶部。
-- 原 Intraday 时间模块统一移到 List 右上角，与 Monitor / Scan 模式按钮垂直居中、同排显示；使用12px、#293341、26px行高和右侧12px内距。继续读取现有 view.server_time 并显示纽约时间及 ET，不新增时钟请求或定时器。
+- Scan 和 Review 的名单头部与左图分界等高，高度见 [Chart UI](chart-ui.md#headers-and-information)。Monitor 的头部按内容高度排布。模式按钮等宽，与 ET 同行，Search 保持整行。观察名单列头固定在自身纵向滚动区顶部。
+- ET 时钟位于 List 右上角，与模式按钮同排居中。使用 12px、26px 行高和右侧 12px 内距。Scan 和 Monitor 使用 view.server_time，Review 使用本机时间。
 - 名单按钮、section、Holdings 和结果数使用独立的 10 px 黑色常规字计数。Scan 结果数在模式按钮旁，Monitor Focus 结果数紧跟 Symbol 列头。Filter 条件数继承 Filter 按钮的字号和颜色。
 
 ### 展示范围与控件
@@ -172,6 +172,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 | --- | --- | --- |
 | Scan | Discover / Focus / Excluded 三个入口 | 本地 Massive Daily、日期、Refresh、RFL 排序、名单操作、Tag/Filter |
 | Monitor | 上卡为模式工具栏和 Holdings，下卡为 Focus | 实时 Daily/Intraday、Search、名单行操作 |
+| Review | Trades / Focus | 独立就绪的历史双图、Search、Refresh。见 [Review](review.md) |
 
 - Scan 顶部分界线上方的末行左侧为 Discover / Focus / Excluded，右侧为透明背景的日期下拉与 Refresh。日期文本用与 Tag 一致的小号中性灰，日期和 RFL 下拉共用小 V 指示。准备阶段在中部显示。分界线下方依次为 Filter/Tag 工具栏、可展开的编辑区及列头。
 - Discover 与全部 Excluded 仅 Scan 展示本地 Massive Daily；明确加入 Focus 后开始实时监控。
@@ -186,6 +187,7 @@ Symbol 未读图形统一使用 [Symbol row template](#symbol-row-template)，�
 | --- | --- |
 | Scan | Symbol / Price / ADR20 / MDV20 / RFL 排序 / Tags / 行操作 |
 | Monitor | Symbol / Last / Chg% / Ext（仅非 regular）/ Tags / 行操作 |
+| Review | Symbol / Last event · ET |
 
 - 同 ticker 只有一行，固定行高 **28px**，主体数据列保持同一水平行；Scan Growth、Tags 与行操作不换行、不增加副标题。
 - **仅 Scan** 的 Growth 数据列以排序下拉作为列头，显示当前 **RFL 1M / RFL 3M / RFL 6M / Default order**。控件沿用列名的字体与颜色，无背景或边框，右侧使用黑色向下折号。没有独立排序工具行。
